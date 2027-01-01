@@ -15,7 +15,7 @@
 | Rust unit | `cargo test --manifest-path src-tauri/Cargo.toml` | 50 |
 | Rust integration | то же | 123 |
 | Rust документация | то же (`tests/documentation.rs`) | 4 |
-| TypeScript | `pnpm test` | 201 |
+| TypeScript | `pnpm test` | 202 |
 
 Числа берутся из фактического прогона. Если они разошлись с таблицей —
 значит, тесты забыли пересчитать, и это такое же расхождение кода и
@@ -192,7 +192,7 @@
 
 ## Тесты TypeScript (vitest)
 
-Двадцать семь файлов, 201 тестов. Ниже перечислены все наборы.
+Двадцать семь файлов, 202 тестов. Ниже перечислены все наборы.
 
 ### `tests/taskValidation.test.ts`
 

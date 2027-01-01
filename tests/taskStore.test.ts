@@ -351,3 +351,15 @@ describe("taskStore", () => {
     settingsStore.showCompleted = false;
   });
 });
+
+it("reloads the correct tree after restoring a child", async () => {
+  const { taskStore } = await import("../src/stores/taskStore.svelte");
+  const { tabStore } = await import("../src/stores/tabStore.svelte");
+  const parent = makeTask({ id: "p" });
+  const child = makeTask({ id: "c", parentId: "p" });
+  invoke.mockReset().mockResolvedValueOnce([child]).mockResolvedValueOnce([{ id: "a" }, { id: "b" }])
+    .mockResolvedValueOnce([{ task: parent, children: [child] }]).mockResolvedValue([]);
+  await taskStore.restore("c");
+  expect(tabStore.tabs.map(t => t.id)).toEqual(["a", "b"]);
+  expect(taskStore.nodes).toEqual([{ task: parent, children: [child] }]);
+});

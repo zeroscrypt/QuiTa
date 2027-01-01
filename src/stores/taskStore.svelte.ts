@@ -447,25 +447,10 @@ class TaskStore {
 
   async restore(id: TaskId): Promise<void> {
     try {
-      // The backend returns everything that came back: the task itself plus
-      // the subtasks that were removed with it, or the task itself promoted to
-      // a root when its parent is still in the trash.
-      const restored = await taskService.restoreTask(id);
-      const task = restored[0];
-      if (!task) {
-        await this.load();
-        return;
-      }
-      const children = restored.slice(1);
-      const node: TaskNode = {
-        task,
-        children: children.filter((child) => child.parentId === task.id),
-      };
-      this.nodes = [...this.nodes, node].sort(
-        (a, b) => a.task.sortOrder - b.task.sortOrder,
-      );
-      // A subtask promoted to a root arrives with its subtasks attached.
-      this.touchTabCounts();
+      await taskService.restoreTask(id);
+      await tabStore.reload();
+      await this.load();
+      await this.refreshSearch();
     } catch (e) {
       this.showError(e);
       await this.load();
