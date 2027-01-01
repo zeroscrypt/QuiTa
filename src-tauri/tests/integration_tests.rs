@@ -3452,3 +3452,28 @@ fn batched_tree_matches_single_parent_queries_across_tabs_and_filters() {
         }
     }
 }
+
+#[test]
+fn imported_tab_deletion_cannot_sweep_newer_local_tasks_on_restart() {
+    let mut c = open_test_db();
+    let mut tab = repository::create_tab(&c, "local").unwrap();
+    let task = repository::create_task(&mut c, "keep", None, Some(&tab.id), false).unwrap();
+    tab.deleted_at = Some("2020-01-01T00:00:00Z".into());
+    let payload = transfer::ExportPayload {
+        version: 2,
+        exported_at: String::new(),
+        tabs: Some(vec![tab.clone()]),
+        tasks: vec![],
+        settings: None,
+    };
+    repository::import_snapshot(&mut c, &payload).unwrap();
+    assert!(repository::sweep_pending_tab_deletions(&mut c, 1)
+        .unwrap()
+        .moved
+        .is_empty());
+    assert!(repository::get_tab(&c, &tab.id)
+        .unwrap()
+        .deleted_at
+        .is_none());
+    assert_eq!(active_task(&c, &task.id).title, "keep");
+}

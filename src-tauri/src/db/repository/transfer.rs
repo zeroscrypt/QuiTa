@@ -302,6 +302,21 @@ pub fn import_snapshot(
     let (tabs_added, tabs_updated) =
         import_tabs_tx(&tx, payload.tabs.as_deref().unwrap_or_default())?;
     let (added, updated, skipped) = import_tasks_tx(&tx, &payload.tasks)?;
+    // A snapshot can predate local tasks. Do not let the startup sweep
+    // treat their imported tab as a pending deletion.
+    for tab in payload
+        .tabs
+        .iter()
+        .flatten()
+        .filter(|tab| tab.deleted_at.is_some())
+    {
+        tx.execute(
+            "UPDATE tabs SET deleted_at=NULL, updated_at=?1
+            WHERE id=?2 AND EXISTS(SELECT 1 FROM tasks WHERE tab_id=?2 AND deleted_at IS NULL)",
+            rusqlite::params![now_rfc3339(), tab.id],
+        )?;
+    }
+    ensure_default_tab(&tx)?;
     if let Some(settings) = &payload.settings {
         update_settings_tx(&tx, settings)?;
     }
