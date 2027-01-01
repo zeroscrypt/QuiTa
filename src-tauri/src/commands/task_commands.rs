@@ -13,6 +13,7 @@ use crate::error::TaskError;
 
 #[tauri::command]
 pub async fn create_task(
+    due_date: Option<String>,
     title: String,
     parent_id: Option<TaskId>,
     tab_id: Option<TaskId>,
@@ -22,12 +23,13 @@ pub async fn create_task(
     // New root tasks go to the top or the bottom depending on the preference;
     // the database is the source of truth so a reload keeps the order.
     let newest_first = repository::get_settings(&conn)?.newest_first;
-    repository::create_task(
+    repository::create_task_with_due_date(
         &mut conn,
         &title,
         parent_id.as_deref(),
         tab_id.as_deref(),
         newest_first,
+        due_date,
     )
 }
 

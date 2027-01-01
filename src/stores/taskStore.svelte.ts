@@ -138,34 +138,12 @@ class TaskStore {
     await this.load();
   }
 
-  /**
-   * A title may carry its own deadline: «проверить диски за неделю» keeps the
-   * words «проверить диски» as the title and turns «за неделю» into a due
-   * date, applied through the same command the picker uses. The parse runs
-   * before the row exists; the failure of the date call leaves the task
-   * standing without one — the failure is shown, not hidden, and the task
-   * itself does not vanish for it.
-   */
-  private static async applyParsedDueDate(
-    dueDate: string | null,
-    task: Task,
-  ): Promise<Task> {
-    if (!dueDate) return task;
-    try {
-      return await taskService.setTaskDueDate(task.id, dueDate);
-    } catch (e) {
-      taskStore.showError(e);
-      return task;
-    }
-  }
-
   async addRoot(rawTitle: string): Promise<boolean> {
     const { dueDate, cleanedTitle } = extractNaturalDueDate(rawTitle);
     const title = dueDate ? cleanedTitle : rawTitle;
     try {
       const tabId = untrack(() => tabStore.activeTabId);
-      let task = await taskService.createTask(title, null, tabId);
-      task = await TaskStore.applyParsedDueDate(dueDate, task);
+      const task = await taskService.createTask(title, null, tabId, dueDate);
       if (tabId !== tabStore.activeTabId) {
         this.touchTabCounts();
         return true;
@@ -194,8 +172,7 @@ class TaskStore {
     const { dueDate, cleanedTitle } = extractNaturalDueDate(rawTitle);
     const title = dueDate ? cleanedTitle : rawTitle;
     try {
-      let task = await taskService.createTask(title, parentId, null);
-      task = await TaskStore.applyParsedDueDate(dueDate, task);
+      const task = await taskService.createTask(title, parentId, null, dueDate);
       // New subtasks go to the bottom of the list, matching the order the
       // database assigns (after the existing ones) and the drag & drop order.
       this.nodes = this.nodes.map((node) =>

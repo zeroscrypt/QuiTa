@@ -110,6 +110,22 @@ pub fn create_task(
     tab_id: Option<&str>,
     place_at_top: bool,
 ) -> Result<Task, TaskError> {
+    create_task_with_due_date(conn, title, parent_id, tab_id, place_at_top, None)
+}
+
+pub fn create_task_with_due_date(
+    conn: &mut Connection,
+    title: &str,
+    parent_id: Option<&str>,
+    tab_id: Option<&str>,
+    place_at_top: bool,
+    due_date: Option<String>,
+) -> Result<Task, TaskError> {
+    if let Some(date) = &due_date {
+        if !validation::is_valid_due_date(date) {
+            return Err(TaskError::InvalidDueDate(date.clone()));
+        }
+    }
     let title = validation::normalize_title(title).ok_or(TaskError::EmptyTitle)?;
 
     let tx = conn.transaction()?;
@@ -143,7 +159,7 @@ pub fn create_task(
         updated_at: now,
         completed_at: None,
         deleted_at: None,
-        due_date: None,
+        due_date,
         comment: None,
         // Subtasks are always appended. Root tasks follow the user's
         // "newest first" preference: on top of the tab, or at the bottom.
@@ -160,7 +176,7 @@ pub fn create_task(
     };
     tx.execute(
         "INSERT INTO tasks (id, parent_id, tab_id, title, search_text, created_at, updated_at, completed_at, deleted_at, due_date, comment, sort_order, completion_event_id, auto_completed_by)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, NULL, NULL, NULL, ?8, NULL, NULL)",
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, NULL, ?9, NULL, ?8, NULL, NULL)",
         rusqlite::params![
             task.id,
             task.parent_id,
@@ -169,7 +185,7 @@ pub fn create_task(
             crate::db::migrations::fold(&task.title),
             task.created_at,
             task.updated_at,
-            task.sort_order
+            task.sort_order,task.due_date
         ],
     )?;
     tx.commit()?;

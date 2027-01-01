@@ -3369,3 +3369,31 @@ fn stale_tab_timeout_cannot_remove_restored_tasks() {
     );
     assert_eq!(active_task(&c, &task.id).title, "keep");
 }
+
+#[test]
+fn task_and_deadline_are_inserted_together() {
+    let mut c = open_test_db();
+    assert!(repository::create_task_with_due_date(
+        &mut c,
+        "bad",
+        None,
+        None,
+        false,
+        Some("2026-02-29".into())
+    )
+    .is_err());
+    assert!(repository::list_roots(&c, true, None).unwrap().is_empty());
+    let task = repository::create_task_with_due_date(
+        &mut c,
+        "ok",
+        None,
+        None,
+        false,
+        Some("2028-02-29".into()),
+    )
+    .unwrap();
+    assert_eq!(
+        active_task(&c, &task.id).due_date.as_deref(),
+        Some("2028-02-29")
+    );
+}

@@ -112,9 +112,6 @@ describe("taskStore", () => {
     tabStore.activeTabId = "tab-1";
     invoke.mockImplementation((command: string, args: { title?: string; dueDate?: string }) => {
       if (command === "create_task") {
-        return Promise.resolve(makeTask({ title: args.title }));
-      }
-      if (command === "set_task_due_date") {
         return Promise.resolve(makeTask({ title: args.title, dueDate: args.dueDate }));
       }
       return Promise.reject(new Error(`unexpected ${command}`));
@@ -127,10 +124,6 @@ describe("taskStore", () => {
       title: "проверить диски",
       parentId: null,
       tabId: "tab-1",
-    });
-    // A week from today, whatever the run date is.
-    expect(invoke).toHaveBeenCalledWith("set_task_due_date", {
-      id: "id-1",
       dueDate: localDateStringAfterDays(7),
     });
     expect(taskStore.nodes[0].task.dueDate).toBe(localDateStringAfterDays(7));

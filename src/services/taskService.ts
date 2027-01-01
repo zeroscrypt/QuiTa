@@ -15,8 +15,9 @@ export function createTask(
   title: string,
   parentId: TaskId | null = null,
   tabId: TaskId | null = null,
+  dueDate: string | null = null,
 ): Promise<Task> {
-  return invoke<Task>('create_task', { title, parentId, tabId });
+  return invoke<Task>('create_task', { title, parentId, tabId, ...(dueDate ? { dueDate } : {}) });
 }
 
 export function renameTask(id: TaskId, title: string): Promise<Task> {
