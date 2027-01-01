@@ -810,6 +810,7 @@ fn collect_all_descendants(tx: &Connection, root_id: &str) -> Result<Vec<Task>, 
 /// stays recoverable.
 pub fn purge_task(conn: &mut Connection, id: &str) -> Result<Vec<Task>, TaskError> {
     let tx = conn.transaction()?;
+    preserve_active_children(&tx)?;
     let target = get_task_row(&tx, id, true)?;
     if target.deleted_at.is_none() {
         return Err(TaskError::NotDeleted(id.to_string()));
@@ -849,6 +850,7 @@ pub fn purge_trash_by_age(conn: &mut Connection, days: i64) -> Result<Vec<Task>,
         return Ok(Vec::new());
     }
     let tx = conn.transaction()?;
+    preserve_active_children(&tx)?;
 
     // One query for the same reason as `purge_completed_tasks`: a tree that
     // entered the trash between two lookups must not be swept by the very
@@ -919,6 +921,7 @@ pub fn trim_trash(conn: &mut Connection, limit: i64) -> Result<Vec<Task>, TaskEr
     }
     let limit = limit.min(MAX_TRASH_LIMIT);
     let tx = conn.transaction()?;
+    preserve_active_children(&tx)?;
 
     let overflowing: Vec<String> = {
         let mut stmt = tx.prepare(
@@ -967,32 +970,23 @@ pub fn trim_trash(conn: &mut Connection, limit: i64) -> Result<Vec<Task>, TaskEr
     Ok(evicted)
 }
 
-/// Permanently removes every soft-deleted task (used by "delete all").
-///
-/// A row whose parent is deleted belongs to the deleted tree even when its
-/// own `deleted_at` was never set — old data, or a subtask that was moved in
-/// before the cascade reached it. Such orphans are collected too, and
-/// children are deleted before parents so the foreign key never dangles
-/// (SQLite checks immediate constraints per statement, not per transaction).
+// A merge can delete a parent while leaving newer local children active.
+// Keep those children visible and outside every permanent deletion path.
+fn preserve_active_children(tx: &Connection) -> Result<(), TaskError> {
+    tx.execute(
+        "UPDATE tasks SET parent_id = NULL, updated_at = ?1
+        WHERE deleted_at IS NULL AND parent_id IN
+        (SELECT id FROM tasks WHERE deleted_at IS NOT NULL)",
+        [now_rfc3339()],
+    )?;
+    Ok(())
+}
+
+/// Permanently removes only rows counted in the trash.
 pub fn purge_all_deleted(conn: &mut Connection) -> Result<usize, TaskError> {
     let tx = conn.transaction()?;
-    let mut removed = 0usize;
-
-    let children = {
-        let mut stmt = tx.prepare(
-            "SELECT id FROM tasks
-             WHERE parent_id IN (SELECT id FROM tasks WHERE deleted_at IS NOT NULL)",
-        )?;
-        let ids = stmt
-            .query_map([], |row| row.get::<_, String>(0))?
-            .collect::<Result<Vec<_>, _>>()?;
-        ids
-    };
-    for id in &children {
-        removed += tx.execute("DELETE FROM tasks WHERE id = ?1", [id])?;
-    }
-
-    removed += tx.execute("DELETE FROM tasks WHERE deleted_at IS NOT NULL", [])?;
+    preserve_active_children(&tx)?;
+    let removed = tx.execute("DELETE FROM tasks WHERE deleted_at IS NOT NULL", [])?;
     purge_emptied_tabs(&tx)?;
     tx.commit()?;
     Ok(removed)
@@ -2105,6 +2099,7 @@ pub fn import_tasks(
             added += 1;
         }
     }
+    preserve_active_children(&tx)?;
     tx.commit()?;
     Ok((added, updated, skipped))
 }

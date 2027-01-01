@@ -2292,10 +2292,7 @@ fn vacuum_returns_free_pages_and_reports_new_stats() {
 }
 
 #[test]
-fn purge_all_also_removes_children_of_deleted_parents() {
-    // Reproduces the state found in a real database: a subtask that is still
-    // active under an already deleted parent. Purging must not fail on the
-    // foreign key, and the orphan must go with its parent.
+fn purge_all_preserves_active_children_of_deleted_parents() {
     let mut conn = open_test_db();
     let parent = repository::create_task(&mut conn, "Родитель", None, None, true).unwrap();
     let child =
@@ -2310,7 +2307,8 @@ fn purge_all_also_removes_children_of_deleted_parents() {
     .unwrap();
 
     let removed = repository::purge_all_deleted(&mut conn).unwrap();
-    assert_eq!(removed, 2, "both the parent and its orphan child are gone");
+    assert_eq!(removed, 1);
+    assert_eq!(active_task(&conn, &child.id).parent_id, None);
     assert_eq!(repository::count_subtasks(&conn, &parent.id).unwrap(), 0);
 }
 
@@ -2789,20 +2787,17 @@ fn purge_all_handles_the_real_trash_shapes() {
     assert_eq!(before, 5, "A, A1, A2, B and C1");
 
     let removed = repository::purge_all_deleted(&mut conn).unwrap();
-    assert_eq!(
-        removed, 6,
-        "the five visible rows plus the invisible orphan"
-    );
+    assert_eq!(removed, before);
     assert!(repository::list_deleted_all(&conn, 200, 0)
         .unwrap()
         .is_empty());
-    // Only C survives: A and B were in the trash, B1 went with its parent.
     let survivors: Vec<String> = repository::list_roots(&conn, true, None)
         .unwrap()
         .iter()
         .map(|t| t.title.clone())
         .collect();
-    assert_eq!(survivors, vec!["C"]);
+    assert_eq!(survivors.len(), 2);
+    assert!(survivors.contains(&b1.title) && survivors.contains(&c.title));
     let _ = a1;
 }
 
@@ -3275,4 +3270,17 @@ fn the_completion_timer_sweeps_marked_tasks_the_same_way() {
     assert_eq!(sweep.moved[0].id, old.id);
     assert!(deleted_at_of(&conn, &old.id).is_some());
     assert!(deleted_at_of(&conn, &fresh.id).is_none());
+}
+
+#[test]
+fn older_snapshot_cannot_erase_a_newer_local_child() {
+    let mut conn = open_test_db();
+    conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+    let mut parent = repository::create_task(&mut conn, "parent", None, None, false).unwrap();
+    let child = repository::create_task(&mut conn, "local", Some(&parent.id), None, false).unwrap();
+    parent.deleted_at = Some("2020-01-01T00:00:00Z".into());
+    repository::import_tasks(&mut conn, &[parent]).unwrap();
+    assert!(active_task(&conn, &child.id).is_root());
+    assert_eq!(repository::purge_all_deleted(&mut conn).unwrap(), 1);
+    assert_eq!(active_task(&conn, &child.id).title, "local");
 }
