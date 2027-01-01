@@ -20,8 +20,7 @@ pub fn normalize_title(raw: &str) -> Option<String> {
 }
 
 /// Validates a calendar date in the strict YYYY-MM-DD format.
-/// The shape check rejects unpadded values (chrono's parser accepts "2026-1-1"),
-/// and `chrono` rejects impossible dates (2025-02-30, 2025-13-01).
+/// Check the exact shape and reject impossible calendar dates.
 pub fn is_valid_due_date(value: &str) -> bool {
     if value.len() != 10 {
         return false;
@@ -34,7 +33,12 @@ pub fn is_valid_due_date(value: &str) -> bool {
             b.is_ascii_digit()
         }
     });
-    digits_ok && chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d").is_ok()
+    digits_ok
+        && time::Date::parse(
+            value,
+            time::macros::format_description!("[year]-[month]-[day]"),
+        )
+        .is_ok()
 }
 
 #[cfg(test)]

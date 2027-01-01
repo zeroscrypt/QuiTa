@@ -11,10 +11,10 @@
 //! is a string comparison and the rotation simply drops the oldest names
 //! past the configured count.
 
-use chrono::{NaiveDateTime, SecondsFormat, Utc};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use time::{macros::format_description, Duration, OffsetDateTime, PrimitiveDateTime};
 
 use crate::db::repository::{MAX_BACKUP_COPIES, MIN_BACKUP_COPIES};
 use crate::domain::task::AppSettings;
@@ -23,7 +23,6 @@ const NAME_PREFIX: &str = "quita-backup-";
 const NAME_SUFFIX: &str = ".db";
 /// Length of `20261022-103500`, the stamp embedded in every name.
 const STAMP_LEN: usize = 15;
-const STAMP_FORMAT: &str = "%Y%m%d-%H%M%S";
 /// Launch copies count as daily: two starts in one morning produce one file,
 /// not three identical ones.
 const AUTO_BACKUP_INTERVAL_HOURS: i64 = 24;
@@ -57,7 +56,7 @@ pub fn backups_dir(data_dir: &Path) -> PathBuf {
 
 /// RFC-3339 "now" for the stamp, the same shape the repository stamps rows.
 pub fn now_rfc3339() -> String {
-    Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
+    crate::timestamps::now_millis()
 }
 
 /// `2026-10-22T10:35:00.123Z` -> `20261022-103500`. Milliseconds are cut off
@@ -96,8 +95,12 @@ fn stamp_of(name: &str) -> Option<&str> {
     (stem.len() == STAMP_LEN).then_some(stem)
 }
 
-fn stamp_to_naive(stamp: &str) -> Option<NaiveDateTime> {
-    NaiveDateTime::parse_from_str(stamp, STAMP_FORMAT).ok()
+fn stamp_to_naive(stamp: &str) -> Option<PrimitiveDateTime> {
+    PrimitiveDateTime::parse(
+        stamp,
+        format_description!("[year][month][day]-[hour][minute][second]"),
+    )
+    .ok()
 }
 
 /// Reads the stored copies, newest first. A missing or unreadable directory
@@ -114,7 +117,12 @@ pub fn list_backups(dir: &Path) -> BackupInfo {
             continue;
         };
         let created_at = stamp_to_naive(stamp)
-            .map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string())
+            .and_then(|dt| {
+                dt.format(format_description!(
+                    "[year]-[month]-[day] [hour]:[minute]:[second]"
+                ))
+                .ok()
+            })
             .unwrap_or_else(|| stamp.to_string());
         let size_bytes = entry.metadata().map(|m| m.len()).unwrap_or(0);
         files.push(BackupFile {
@@ -200,8 +208,8 @@ pub fn auto_backup(conn: &Connection, dir: &Path, settings: &AppSettings) {
             stamp_of(&f.name)
                 .and_then(stamp_to_naive)
                 .is_some_and(|created| {
-                    Utc::now().signed_duration_since(created.and_utc())
-                        < chrono::Duration::hours(AUTO_BACKUP_INTERVAL_HOURS)
+                    OffsetDateTime::now_utc() - created.assume_utc()
+                        < Duration::hours(AUTO_BACKUP_INTERVAL_HOURS)
                 })
         })
         // A name that does not parse counts as old: a copy is due. The

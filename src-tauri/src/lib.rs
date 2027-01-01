@@ -3,6 +3,7 @@ pub mod db;
 pub mod domain;
 pub mod error;
 mod platform;
+mod timestamps;
 
 use tauri::{Manager, WindowEvent};
 

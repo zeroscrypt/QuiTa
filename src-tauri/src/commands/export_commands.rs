@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 
-use chrono::Utc;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -39,7 +38,7 @@ pub struct ImportSummary {
 fn build_payload(conn: &rusqlite::Connection) -> Result<ExportPayload, TaskError> {
     Ok(ExportPayload {
         version: EXPORT_FORMAT_VERSION,
-        exported_at: Utc::now().to_rfc3339(),
+        exported_at: crate::timestamps::now_nanos(),
         tasks: repository::export_tasks(conn)?,
         // Every tab, including the deleted ones. Their tasks sit in the trash
         // still pointing at them, and `list_tabs` filters those out — so an

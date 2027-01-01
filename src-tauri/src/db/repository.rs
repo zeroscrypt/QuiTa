@@ -9,7 +9,6 @@ pub use search::*;
 mod trash;
 pub use trash::*;
 
-use chrono::Utc;
 use rusqlite::{Connection, OptionalExtension, Row};
 use uuid::Uuid;
 
@@ -52,7 +51,7 @@ pub const TRASH_LIMIT_OFF: i64 = 0;
 const TASK_COLUMNS: &str = "id, parent_id, tab_id, title, created_at, updated_at, completed_at, deleted_at, due_date, comment, sort_order, completion_event_id, auto_completed_by, not_relevant_at, not_relevant_event_id, auto_not_relevant_by";
 
 fn now_rfc3339() -> String {
-    Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+    crate::timestamps::now_millis()
 }
 
 fn row_to_task(row: &Row) -> rusqlite::Result<Task> {

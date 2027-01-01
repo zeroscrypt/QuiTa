@@ -205,7 +205,7 @@ pub fn delete_tab(conn: &mut Connection, id: &str) -> Result<TabDeletion, TaskEr
         rows.collect::<Result<Vec<_>, _>>()?
     };
 
-    let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
+    let now = crate::timestamps::now_nanos();
     tx.execute(
         "UPDATE tabs SET deleted_at = ?1, updated_at = ?1 WHERE id = ?2",
         rusqlite::params![now, id],

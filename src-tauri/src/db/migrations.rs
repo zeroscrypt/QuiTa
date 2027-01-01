@@ -1,4 +1,3 @@
-use chrono::Utc;
 use rusqlite::Connection;
 
 struct Migration {
@@ -203,7 +202,11 @@ pub fn run(conn: &Connection) -> Result<(), rusqlite::Error> {
             tx.execute_batch(&sql)?;
             tx.execute(
                 "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?1, ?2, ?3)",
-                rusqlite::params![migration.version, migration.name, Utc::now().to_rfc3339()],
+                rusqlite::params![
+                    migration.version,
+                    migration.name,
+                    crate::timestamps::now_nanos()
+                ],
             )?;
         }
         tx.commit()?;

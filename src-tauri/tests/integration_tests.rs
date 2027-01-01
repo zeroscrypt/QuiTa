@@ -3253,10 +3253,15 @@ fn the_completion_timer_sweeps_marked_tasks_the_same_way() {
     let child = repository::create_task(&mut conn, "Реакция", Some(&fresh.id), None, true).unwrap();
     let _ = child;
 
-    let now_ago = chrono::Utc::now() - chrono::Duration::days(30);
+    let now_ago = time::OffsetDateTime::now_utc() - time::Duration::days(30);
     conn.execute(
         "UPDATE tasks SET not_relevant_at = ?1 WHERE id = ?2",
-        rusqlite::params![now_ago.to_rfc3339(), old.id],
+        rusqlite::params![
+            now_ago
+                .format(&time::format_description::well_known::Rfc3339)
+                .unwrap(),
+            old.id
+        ],
     )
     .unwrap();
     repository::toggle_not_relevance(&mut conn, &fresh.id).unwrap();
@@ -3476,4 +3481,25 @@ fn imported_tab_deletion_cannot_sweep_newer_local_tasks_on_restart() {
         .deleted_at
         .is_none());
     assert_eq!(active_task(&c, &task.id).title, "keep");
+}
+
+#[test]
+fn utc_timestamps_keep_their_precision_and_backup_names_remain_readable() {
+    let mut c = open_test_db();
+    let tab = repository::create_tab(&c, "time").unwrap();
+    let deletion = repository::delete_tab(&mut c, &tab.id).unwrap();
+    for (stamp, width) in [
+        (backup::now_rfc3339(), 24),
+        (tab.created_at, 24),
+        (deletion.tab.deleted_at.unwrap(), 30),
+    ] {
+        assert_eq!(stamp.len(), width);
+        assert!(stamp.ends_with('Z'));
+        time::OffsetDateTime::parse(&stamp, &time::format_description::well_known::Rfc3339)
+            .unwrap();
+    }
+    let dir = std::env::temp_dir().join(format!("quita-test-{}", uuid::Uuid::new_v4()));
+    let info = backup::create_backup(&c, &dir, 1, "2024-02-29T01:02:03.456Z").unwrap();
+    assert_eq!(info.files[0].created_at, "2024-02-29 01:02:03");
+    std::fs::remove_dir_all(dir).unwrap();
 }

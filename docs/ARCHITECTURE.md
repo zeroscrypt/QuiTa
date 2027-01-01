@@ -172,7 +172,7 @@ src-tauri/src/
 
 **`domain/validation.rs`:**
 - `normalize_title` — обрезка пробелов, отклонение пустых названий
-- `is_valid_due_date` — строгая проверка формата YYYY-MM-DD через chrono
+- `is_valid_due_date` — строгая проверка формата YYYY-MM-DD через `time::Date`
 
 **`domain/task.rs`:**
 - `Task` — основная сущность
