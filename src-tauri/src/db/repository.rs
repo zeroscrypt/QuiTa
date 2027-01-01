@@ -2100,6 +2100,30 @@ pub fn import_tasks(
         }
     }
     preserve_active_children(&tx)?;
+    // A former root can become a subtask while its local children are
+    // absent from the snapshot. Lift them to the new root's child list.
+    tx.execute(
+        "UPDATE tasks AS child SET parent_id = parent.parent_id
+         FROM tasks AS parent
+         WHERE child.parent_id = parent.id AND parent.parent_id IS NOT NULL",
+        [],
+    )?;
+    let invalid: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM tasks c
+        JOIN tasks p ON c.parent_id=p.id WHERE p.parent_id IS NOT NULL)",
+        [],
+        |r| r.get(0),
+    )?;
+    if invalid {
+        return Err(TaskError::ThirdLevelForbidden);
+    }
+    preserve_active_children(&tx)?;
+    tx.execute(
+        "UPDATE tasks AS child SET tab_id = parent.tab_id
+        FROM tasks AS parent WHERE child.parent_id = parent.id
+        AND child.tab_id IS NOT parent.tab_id",
+        [],
+    )?;
     tx.commit()?;
     Ok((added, updated, skipped))
 }

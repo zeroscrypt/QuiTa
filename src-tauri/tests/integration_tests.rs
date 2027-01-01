@@ -3307,3 +3307,22 @@ fn migration_rolls_back_ddl_when_recording_the_version_fails() {
         7
     );
 }
+
+#[test]
+fn merging_a_moved_root_keeps_local_children_visible_in_the_destination_tab() {
+    let mut c = open_test_db();
+    let mut a = repository::create_task(&mut c, "A", None, None, false).unwrap();
+    let child = repository::create_task(&mut c, "child", Some(&a.id), None, false).unwrap();
+    let tab = repository::create_tab(&c, "destination").unwrap();
+    let b = repository::create_task(&mut c, "B", None, Some(&tab.id), false).unwrap();
+    a.parent_id = Some(b.id.clone());
+    repository::import_tasks(&mut c, &[a.clone()]).unwrap();
+    let nodes = repository::list_task_nodes(&c, true, Some(&tab.id)).unwrap();
+    assert_eq!(nodes.len(), 1);
+    assert_eq!(nodes[0].children.len(), 2);
+    for id in [a.id, child.id] {
+        let task = active_task(&c, &id);
+        assert_eq!(task.parent_id.as_ref(), Some(&b.id));
+        assert_eq!(task.tab_id.as_ref(), Some(&tab.id));
+    }
+}
