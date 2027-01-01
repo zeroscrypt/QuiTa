@@ -67,7 +67,10 @@ font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost
 | `dialog:allow-open` | Открытие файлов (импорт) |
 | `updater:default` | Проверка и установка обновления |
 | `process:allow-restart` | Перезапуск после установленного обновления |
-| `opener:allow-open-url` | Ссылка на репозиторий в «О программе», ограничена одним URL |
+
+Кнопка GitHub в «О программе» вызывает команду Rust `open_repository`.
+Она открывает в системном браузере только адрес из константы
+`REPOSITORY_URL`. Webview не передаёт адрес, путь или имя программы.
 
 Глобальная горячая клавиша регистрируется из Rust (`tauri-plugin-global-shortcut`), поэтому webview не нуждается в `global-shortcut:*`. Плагины файловой системы, shell и HTTP не выданы.
 

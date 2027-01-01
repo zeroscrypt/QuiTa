@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Minimal capabilities for the QuiTa main window. The global shortcut is registered from Rust, so the webview needs no shortcut permissions. The plugin surface is deliberately tiny: save/open dialogs for export and import, the update check, a restart after installing an update, and opening the project URL on GitHub — the opener is scoped to that one repository, not to every https URL.",
+  "description": "The main window uses dialogs for import and export, checks for updates and restarts after installation. Rust handles the global shortcut and the fixed repository link.",
   "windows": [
     "main"
   ],
@@ -10,14 +10,6 @@
     "dialog:allow-save",
     "dialog:allow-open",
     "updater:default",
-    "process:allow-restart",
-    {
-      "identifier": "opener:allow-open-url",
-      "allow": [
-        {
-          "url": "https://github.com/zeroscrypt/QuiTa*"
-        }
-      ]
-    }
+    "process:allow-restart"
   ]
 }

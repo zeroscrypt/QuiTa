@@ -3,26 +3,10 @@
   import { getLanguage, t } from '$i18n';
   import { settingsStore } from '$stores/settingsStore.svelte';
   import { updateStore } from '$stores/updateStore.svelte';
-  import { openUrl } from '@tauri-apps/plugin-opener';
+  import { openRepository } from '$services/appService';
 
   const info = $derived(appStore.info);
   const ru = $derived(getLanguage() === 'ru');
-
-  /**
-   * Hands the repository URL to the system browser.
-   *
-   * A plain `<a href>` would navigate the app's own webview to github.com,
-   * replacing the window with a web page. The opener plugin is scoped to this
-   * one repository, so a link to anywhere else is refused by the permission
-   * layer rather than by a check in this file.
-   */
-  async function openRepository(url: string) {
-    try {
-      await openUrl(url);
-    } catch {
-      // The URL is shown on the same line, so a failure is not a dead end.
-    }
-  }
 </script>
 
 <p class="about-text">
@@ -52,7 +36,7 @@
       <dd>
         <button
           class="about-link"
-          onclick={() => void openRepository(info!.repository)}
+          onclick={() => void openRepository().catch(() => undefined)}
           title={info.repository}
         >
           {info.repository}

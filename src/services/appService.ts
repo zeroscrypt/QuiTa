@@ -30,3 +30,7 @@ export interface Limits {
 export function getAppInfo(): Promise<AppInfo> {
   return invoke<AppInfo>('get_app_info');
 }
+
+export function openRepository(): Promise<void> {
+  return invoke<void>('open_repository');
+}

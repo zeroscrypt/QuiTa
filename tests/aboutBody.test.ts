@@ -1,8 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'svelte/server';
 import AboutBody from '../src/components/AboutBody.svelte';
 import { appStore } from '../src/stores/appStore.svelte';
 import { updateStore } from '../src/stores/updateStore.svelte';
+
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@tauri-apps/api/core')>(),
+  invoke: vi.fn(),
+}));
 
 /**
  * The body behind «О программе» — version, storage, repository and the
@@ -33,4 +38,11 @@ describe('about body', () => {
     expect(body).toContain('Доступна новая версия 9.9.9');
     expect(body).toContain('Обновить');
   });
+});
+
+it('opens the project through a command without a URL argument', async () => {
+  const { invoke } = await import('@tauri-apps/api/core');
+  const { openRepository } = await import('../src/services/appService');
+  await openRepository();
+  expect(invoke).toHaveBeenCalledWith('open_repository');
 });

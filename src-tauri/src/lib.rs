@@ -12,7 +12,6 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
             db::init(app.handle())?;
@@ -74,6 +73,7 @@ pub fn run() {
             commands::app_commands::reparent_task,
             commands::app_commands::move_task_to_tab,
             commands::app_commands::get_app_info,
+            commands::app_commands::open_repository,
             commands::app_commands::db_stats,
             commands::app_commands::vacuum_db,
             commands::app_commands::reverse_root_order,

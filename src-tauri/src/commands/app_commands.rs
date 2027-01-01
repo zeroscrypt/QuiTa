@@ -91,6 +91,14 @@ pub struct Limits {
     pub comment: usize,
 }
 
+const REPOSITORY_URL: &str = "https://github.com/zeroscrypt/QuiTa";
+
+/// The webview cannot supply a URL, file path or target program.
+#[tauri::command]
+pub fn open_repository() -> Result<(), TaskError> {
+    open::that_detached(REPOSITORY_URL).map_err(|error| TaskError::Internal(error.to_string()))
+}
+
 #[tauri::command]
 pub fn get_app_info() -> AppInfo {
     AppInfo {
@@ -100,7 +108,7 @@ pub fn get_app_info() -> AppInfo {
         description_en: "A lightweight app for capturing tasks instantly. Everything is stored locally: no accounts, no server, no telemetry. Any task can be expanded into subtasks.",
         author: "@zeroscrypt",
         license: "MIT",
-        repository: "https://github.com/zeroscrypt/QuiTa",
+        repository: REPOSITORY_URL,
         shortcut: crate::platform::shortcuts::shortcut_label(std::env::consts::OS),
         platform: std::env::consts::OS,
         limits: Limits {
