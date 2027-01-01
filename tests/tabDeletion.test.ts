@@ -111,6 +111,20 @@ describe("deleting a tab", () => {
     expect(uiStore.undoNotice).toBeNull();
   });
 
+  it("finishes the previous deletion when another notice replaces it", async () => {
+    const { uiStore } = await import("../src/stores/uiStore.svelte");
+    answerDelete();
+    invoke.mockResolvedValueOnce({ deleted: [], evicted: [] });
+    uiStore.announceTabDeletion(makeDeletion());
+    uiStore.announceTabDeletion({ ...makeDeletion(), tab: { ...makeDeletion().tab, id: "another" } });
+    expect(invoke).toHaveBeenCalledWith("finalize_tab_deletion", {
+      id: TAB_ID, deletedAt: makeDeletion().tab.deletedAt,
+    });
+    await uiStore.undo();
+    await vi.advanceTimersByTimeAsync(12000);
+    expect(invoke.mock.calls.filter(([name]) => name === "finalize_tab_deletion")).toHaveLength(1);
+  });
+
   it("pauses expiry while a slow undo is running", async () => {
     const { uiStore } = await import("../src/stores/uiStore.svelte");
     answerDelete();

@@ -136,7 +136,7 @@ export class UiStore {
    * move replaces the first and its undo.
    */
   private startUndo(pending: PendingUndo): void {
-    this.clearUndo();
+    this.expireUndo();
     this.pendingUndo = pending;
     this.publishUndo(pending.secondsLeft);
 
@@ -145,18 +145,7 @@ export class UiStore {
       if (!current) return;
       current.secondsLeft -= 1;
       if (current.secondsLeft <= 0) {
-        // A tab deletion is only half-done until the window closes: the tasks
-        // are still in place, hidden behind a tab the strip no longer shows.
-        // Nobody was asked about that, so the window closing is the asking.
-        if (current.kind === "tab") {
-          void tabStore
-            .finalize(current.deletion)
-            .then((evicted) => taskStore.announceEviction(evicted))
-            .catch((e) => {
-              taskStore.showError(e);
-            });
-        }
-        this.clearUndo();
+        this.expireUndo();
         return;
       }
       this.publishUndo(current.secondsLeft);
@@ -223,6 +212,17 @@ export class UiStore {
   cancelConfirm(): void {
     this.confirmDelete = null;
     this.confirmTabDelete = null;
+  }
+
+  private expireUndo(): void {
+    const previous = this.pendingUndo;
+    // A null timer means an undo is already in progress.
+    if (previous?.kind === "tab" && previous.timer !== null) {
+      void tabStore.finalize(previous.deletion)
+        .then((evicted) => taskStore.announceEviction(evicted))
+        .catch((e) => taskStore.showError(e));
+    }
+    this.clearUndo();
   }
 
   private clearUndo(): void {
