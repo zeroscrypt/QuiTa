@@ -3397,3 +3397,20 @@ fn task_and_deadline_are_inserted_together() {
         Some("2028-02-29")
     );
 }
+
+#[test]
+fn failed_same_second_backup_preserves_last_good_copy() {
+    let c = open_test_db();
+    let dir = std::env::temp_dir().join(format!("quita-test-{}", uuid::Uuid::new_v4()));
+    let now = "2026-01-01T10:00:00Z";
+    let info = backup::create_backup(&c, &dir, 1, now).unwrap();
+    let path = dir.join(&info.files[0].name);
+    let bytes = std::fs::read(&path).unwrap();
+    let tx = c.unchecked_transaction().unwrap();
+    assert!(backup::create_backup(&tx, &dir, 1, now).is_err());
+    tx.rollback().unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+    backup::create_backup(&c, &dir, 1, now).unwrap();
+    std::fs::remove_dir_all(dir).unwrap();
+}

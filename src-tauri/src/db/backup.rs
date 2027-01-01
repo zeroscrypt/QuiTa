@@ -151,12 +151,33 @@ pub fn create_backup(
     let stamp = rfc3339_to_stamp(now).ok_or_else(|| format!("bad timestamp: {now}"))?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let path = dir.join(format!("{NAME_PREFIX}{stamp}{NAME_SUFFIX}"));
-    let target = path.to_string_lossy().into_owned();
-    if path.exists() {
-        std::fs::remove_file(&path).map_err(|e| e.to_string())?;
+    let temp = dir.join(format!(".quita-{}.tmp", uuid::Uuid::new_v4()));
+    let publish = || -> Result<(), String> {
+        let target = temp.to_str().ok_or("invalid backup path")?;
+        conn.execute("VACUUM INTO ?1", [target])
+            .map_err(|e| e.to_string())?;
+        {
+            let copy =
+                Connection::open_with_flags(&temp, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+                    .map_err(|e| e.to_string())?;
+            let result: String = copy
+                .query_row("PRAGMA quick_check", [], |row| row.get(0))
+                .map_err(|e| e.to_string())?;
+            if result != "ok" {
+                return Err(result);
+            }
+        }
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&temp)
+            .and_then(|file| file.sync_all())
+            .map_err(|e| e.to_string())?;
+        std::fs::rename(&temp, &path).map_err(|e| e.to_string())
+    };
+    if let Err(error) = publish() {
+        let _ = std::fs::remove_file(&temp);
+        return Err(error);
     }
-    conn.execute("VACUUM INTO ?1", [&target])
-        .map_err(|e| e.to_string())?;
     rotate(dir, keep)?;
     Ok(list_backups(dir))
 }
