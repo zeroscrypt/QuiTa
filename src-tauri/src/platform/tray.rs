@@ -111,16 +111,11 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::E
             }
         });
 
-    if let Some(icon) = tray_icon(ink_for(app)) {
-        builder = builder.icon(icon);
-    } else if let Some(fallback) = app.default_window_icon().cloned() {
-        builder = builder.icon(fallback);
+    // macOS recolours the template to match the menu bar. On Windows and
+    // Linux Tauri uses the supplied icon unchanged.
+    if let Some(icon) = tray_icon(ink_for(app)).or_else(|| app.default_window_icon().cloned()) {
+        builder = builder.icon_templated(icon);
     }
-
-    // Template images are recoloured by macOS to match the menu bar, so the
-    // icon stays legible in light mode, dark mode and while highlighted.
-    #[cfg(target_os = "macos")]
-    let builder = builder.icon_as_template(true);
 
     builder.build(app)?;
 
