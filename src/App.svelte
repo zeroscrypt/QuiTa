@@ -228,6 +228,9 @@
   <AddTaskInput />
 
   <div class="toasts" aria-live="polite">
+    {#if settingsStore.saveError && !uiStore.settingsOpen}
+      <div role="alert" class="toast error">{t('settings.saveFailed')} · {settingsStore.saveError}</div>
+    {/if}
     {#if taskStore.error}
       <div class="toast error" role="alert">{taskStore.error}</div>
     {/if}

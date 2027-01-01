@@ -405,3 +405,16 @@ it("hides a newly irrelevant root just like a fresh query", async () => {
   await taskStore.toggleNotRelevant("id-1");
   expect(taskStore.nodes).toEqual([]);
 });
+
+it("rolls back a failed retention change to the last successful write", async () => {
+  const { settingsStore } = await import("../src/stores/settingsStore.svelte");
+  invoke.mockReset().mockImplementationOnce(async (_, { settings }) => settings)
+    .mockRejectedValueOnce(new Error("disk full"));
+  await settingsStore.setAutoDeleteDays(30);
+  await settingsStore.setAutoDeleteDays(null);
+  expect(settingsStore.autoDeleteDays).toBe(30);
+  expect(settingsStore.saveError).toBe("disk full");
+  invoke.mockImplementationOnce(async (_, { settings }) => settings);
+  await settingsStore.setAutoDeleteDays(null);
+  expect(settingsStore.saveError).toBeNull();
+});

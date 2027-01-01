@@ -239,6 +239,9 @@
     </div>
 
     <div class="settings-body">
+    {#if settingsStore.saveError}
+      <div role="alert" class="toast error">{t('settings.saveFailed')} · {settingsStore.saveError}</div>
+    {/if}
       <!-- ============================ Вид ============================ -->
       {#if active === 'interface'}
         <section class="settings-section">

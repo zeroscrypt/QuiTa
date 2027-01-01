@@ -18,9 +18,12 @@ class SettingsStore {
   trashRetentionDays = $state<number | null>(null);
   language = $state<Language>('ru');
   loaded = $state(false);
+  saveError = $state<string | null>(null);
+  private revision = 0;
 
   async init(): Promise<void> {
     try {
+      await this.persistQueue;
       const settings = await getSettings();
       this.theme = settings.theme;
       this.showCompleted = settings.showCompleted;
@@ -35,6 +38,7 @@ class SettingsStore {
       this.trashLimit = settings.trashLimit ?? 200;
       this.trashRetentionDays = settings.trashRetentionDays ?? null;
       this.language = settings.language ?? 'ru';
+      this.confirmed = this.snapshot();
     } catch {
       // Defaults stay; the app remains usable if settings cannot be read.
     }
@@ -140,8 +144,8 @@ class SettingsStore {
    */
   private persistQueue: Promise<void> = Promise.resolve();
 
-  private persist(): Promise<void> {
-    const snapshot = {
+  private snapshot() {
+    return {
       theme: this.theme,
       showCompleted: this.showCompleted,
       cascadeComplete: this.cascadeComplete,
@@ -156,11 +160,25 @@ class SettingsStore {
       trashRetentionDays: this.trashRetentionDays,
       language: this.language,
     };
+  }
+
+  private confirmed = this.snapshot();
+
+  private persist(): Promise<void> {
+    const snapshot = this.snapshot();
+    const revision = ++this.revision;
     this.persistQueue = this.persistQueue.then(async () => {
       try {
-        await updateSettings(snapshot);
-      } catch {
-        // Local state already reflects the user's choice.
+        this.confirmed = await updateSettings(snapshot);
+        this.saveError = null;
+      } catch (error) {
+        if (revision !== this.revision) return;
+        const themeChanged = this.theme !== this.confirmed.theme;
+        const languageChanged = this.language !== this.confirmed.language;
+        Object.assign(this, this.confirmed);
+        if (themeChanged) this.applyTheme();
+        if (languageChanged) setLanguage(this.language);
+        this.saveError = error instanceof Error ? error.message : String(error);
       }
     });
     return this.persistQueue;

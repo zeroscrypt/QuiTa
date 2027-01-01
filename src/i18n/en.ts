@@ -189,6 +189,7 @@ export const en: Record<string, string> = {
   "delete.tabTasks": " together with {count} tasks",
   "delete.tabConfirm": "Delete tab",
 
+  "settings.saveFailed": "Could not save settings",
   "settings.title": "Settings",
   "settings.close": "Close settings",
   "settings.language": "Language",

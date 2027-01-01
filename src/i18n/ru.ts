@@ -186,6 +186,7 @@ export const ru: Record<string, string> = {
   "delete.tabTasks": " вместе с {count} задачами",
   "delete.tabConfirm": "Удалить вкладку",
 
+  "settings.saveFailed": "Не удалось сохранить настройки",
   "settings.title": "Настройки",
   "settings.close": "Закрыть настройки",
   "settings.language": "Язык",
