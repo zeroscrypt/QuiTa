@@ -92,7 +92,10 @@ class TaskStore {
     });
   }
 
+  private loadRequestId = 0;
+
   async load(): Promise<void> {
+    const request = ++this.loadRequestId;
     // Read through `untrack`: callers are `$effect`s that declare their own
     // dependencies, and an implicit read here would make every preference
     // change silently reload the list.
@@ -100,7 +103,9 @@ class TaskStore {
     const tabId = untrack(() => tabStore.activeTabId);
     this.loading = true;
     try {
-      this.nodes = await taskService.listTasks(includeCompleted, tabId);
+      const nodes = await taskService.listTasks(includeCompleted, tabId);
+      if (request !== this.loadRequestId || tabId !== untrack(() => tabStore.activeTabId)) return;
+      this.nodes = nodes;
       // Tab badges count every task of the tab, including the ones this
       // filter hides, so they are fetched separately.
       this.touchTabCounts();
@@ -119,9 +124,9 @@ class TaskStore {
       }
       this.error = null;
     } catch (e) {
-      this.showError(e);
+      if (request === this.loadRequestId) this.showError(e);
     } finally {
-      this.loading = false;
+      if (request === this.loadRequestId) this.loading = false;
     }
     // The list being replaced may belong to another tab; a selection that
     // points outside it would let the hotkey mark a row nobody can see.
@@ -157,12 +162,17 @@ class TaskStore {
     const { dueDate, cleanedTitle } = extractNaturalDueDate(rawTitle);
     const title = dueDate ? cleanedTitle : rawTitle;
     try {
-      let task = await taskService.createTask(
-        title,
-        null,
-        untrack(() => tabStore.activeTabId),
-      );
+      const tabId = untrack(() => tabStore.activeTabId);
+      let task = await taskService.createTask(title, null, tabId);
       task = await TaskStore.applyParsedDueDate(dueDate, task);
+      if (tabId !== tabStore.activeTabId) {
+        this.touchTabCounts();
+        return true;
+      }
+      if (this.nodes.some(node => node.task.id === task.id)) {
+        this.applyUpdated([task]);
+        return true;
+      }
       // The database decides the position; the optimistic insert mirrors the
       // "newest first" preference so the row does not jump after the reload.
       const newestFirst = untrack(() => settingsStore.newestFirst);

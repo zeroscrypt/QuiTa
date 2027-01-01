@@ -322,7 +322,7 @@ frontend (Svelte 5 + TS)  ──invoke──▶  Tauri-команды  ──▶
 | `pnpm tauri dev` | Запуск с горячей перезагрузкой |
 | `pnpm tauri build` | Установщики под текущую платформу |
 | `pnpm check` | Типы Svelte и TypeScript |
-| `pnpm test` | 202 модульных тестов |
+| `pnpm test` | 203 модульных тестов |
 | `cargo test --manifest-path src-tauri/Cargo.toml` | 177 Rust-тестов (50 модульных + 123 интеграционных на настоящей базе + 4 на документацию) |
 | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets` | Линты, ошибки как предупреждения |
 | `cargo audit` | Уязвимости в зависимостях |

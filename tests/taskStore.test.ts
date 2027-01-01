@@ -363,3 +363,21 @@ it("reloads the correct tree after restoring a child", async () => {
   expect(tabStore.tabs.map(t => t.id)).toEqual(["a", "b"]);
   expect(taskStore.nodes).toEqual([{ task: parent, children: [child] }]);
 });
+
+it("ignores late loads and insertions from another tab", async () => {
+  const { taskStore } = await import("../src/stores/taskStore.svelte");
+  const { tabStore } = await import("../src/stores/tabStore.svelte");
+  tabStore.activeTabId = "a";
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  invoke.mockReset().mockReturnValueOnce(wait.then(() => []))
+    .mockReturnValueOnce(wait.then(() => makeTask({ id: "late" })))
+    .mockResolvedValueOnce([{ task: makeTask({ id: "b" }), children: [] }]).mockResolvedValue([]);
+  const old = taskStore.load();
+  const added = taskStore.addRoot("late");
+  tabStore.activeTabId = "b";
+  await taskStore.load();
+  release();
+  await Promise.all([old, added]);
+  expect(taskStore.nodes.map(n => n.task.id)).toEqual(["b"]);
+});
