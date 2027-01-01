@@ -99,15 +99,16 @@ function resolveDuration(count: number, unit: Unit, now: Date): string {
 }
 
 /** Names that are a fixed offset from today. */
+const names: Array<[string, number]> = [
+  ['сегодня', 0], ['today', 0],
+  ['завтра', 1], ['tomorrow', 1],
+  ['послезавтра', 2], ['day after tomorrow', 2],
+];
+const fixedRules = names.map(([word, days]) => [new RegExp(`${B}${word}${E}`, F), days] as const);
+
 function fixedDayCandidates(text: string, now: Date): Candidate[] {
-  const names: Array<[string, number]> = [
-    ['сегодня', 0], ['today', 0],
-    ['завтра', 1], ['tomorrow', 1],
-    ['послезавтра', 2], ['day after tomorrow', 2],
-  ];
   const out: Candidate[] = [];
-  for (const [name, days] of names) {
-    const re = new RegExp(`${B}${name}${E}`, F);
+  for (const [re, days] of fixedRules) {
     for (const m of text.matchAll(re)) {
       const at = m.index ?? 0;
       out.push({ start: at, end: at + m[0].length, date: localDateStringAfterDays(days, now) });
@@ -121,19 +122,22 @@ function fixedDayCandidates(text: string, now: Date): Candidate[] {
  * The preposition is mandatory: bare «неделю» is a word in a sentence,
  * not a deadline.
  */
+const ruDays = String.raw`(?:день|дня|дню|днём|днями|дней|дни|дн)`;
+const ruWeeks = String.raw`(?:неделю|недели|неделях|недель|нед)`;
+const rules: Array<[RegExp, Unit]> = [
+  [new RegExp(`${B}(?:за|через|в течение)\\s+(?:${NUMERAL})?\\s*${ruDays}${E}`, F), 'day'],
+  [new RegExp(`${B}(?:за|через|в течение)\\s+(?:${NUMERAL})?\\s*${ruWeeks}${E}`, F), 'week'],
+  [new RegExp(`${B}(?:за|через|в течение)\\s+(?:${NUMERAL})?\\s*меся[цасуе][а-яё]*${E}`, F), 'month'],
+  [new RegExp(`${B}(?:за|через|в течение)\\s+(?:${NUMERAL})?\\s*(?:год[аоу]*|лет)${E}`, F), 'year'],
+  [new RegExp(`${B}in\\s*${NUMERAL}\\s*days?${E}`, F), 'day'],
+  [new RegExp(`${B}in\\s*${NUMERAL}\\s*weeks?${E}`, F), 'week'],
+  [new RegExp(`${B}in\\s*${NUMERAL}\\s*months?${E}`, F), 'month'],
+  [new RegExp(`${B}in\\s*${NUMERAL}\\s*years?${E}`, F), 'year'],
+];
+
+const enOne = new RegExp(`${B}in a (day|week|month|year)${E}`, F);
+
 function durationCandidates(text: string, now: Date): Candidate[] {
-  const ruDays = String.raw`(?:день|дня|дню|днём|днями|дней|дни|дн)`;
-  const ruWeeks = String.raw`(?:неделю|недели|неделях|недель|нед)`;
-  const rules: Array<[RegExp, Unit]> = [
-    [new RegExp(`${B}(?:за|через|в течение)\\s+(?:${NUMERAL})?\\s*${ruDays}${E}`, F), 'day'],
-    [new RegExp(`${B}(?:за|через|в течение)\\s+(?:${NUMERAL})?\\s*${ruWeeks}${E}`, F), 'week'],
-    [new RegExp(`${B}(?:за|через|в течение)\\s+(?:${NUMERAL})?\\s*меся[цасуе][а-яё]*${E}`, F), 'month'],
-    [new RegExp(`${B}(?:за|через|в течение)\\s+(?:${NUMERAL})?\\s*(?:год[аоу]*|лет)${E}`, F), 'year'],
-    [new RegExp(`${B}in\\s*${NUMERAL}\\s*days?${E}`, F), 'day'],
-    [new RegExp(`${B}in\\s*${NUMERAL}\\s*weeks?${E}`, F), 'week'],
-    [new RegExp(`${B}in\\s*${NUMERAL}\\s*months?${E}`, F), 'month'],
-    [new RegExp(`${B}in\\s*${NUMERAL}\\s*years?${E}`, F), 'year'],
-  ];
   const out: Candidate[] = [];
   for (const [re, unit] of rules) {
     for (const m of text.matchAll(re)) {
@@ -147,7 +151,6 @@ function durationCandidates(text: string, now: Date): Candidate[] {
     }
   }
   // «in a week» and friends: the unit itself carries the size, no numeral.
-  const enOne = new RegExp(`${B}in a (day|week|month|year)${E}`, F);
   for (const m of text.matchAll(enOne)) {
     const at = m.index ?? 0;
     const unit = m[1].toLowerCase() as Unit;
@@ -162,22 +165,22 @@ function durationCandidates(text: string, now: Date): Candidate[] {
  * the named day. Short forms (пн, вт, mon, fri) only read with a preposition,
  * so a bare abbreviation stays a word.
  */
-function weekdayRules(): Array<{ re: RegExp; table: Record<string, number>; full: boolean }> {
+function weekdayRules(): Array<{ re: RegExp; table: Record<string, number> }> {
   const fullRu = Object.keys(WEEKDAY_RU).join('|');
   const shortRu = Object.keys(WEEKDAY_RU_SHORT).join('|');
   const fullEn = Object.keys(WEEKDAY_EN).join('|');
   const shortEn = Object.keys(WEEKDAY_EN_SHORT).join('|');
   return [
     // «в следующую пятницу», «в пятницу»
-    { re: new RegExp(`${B}(?:в|во)\\s+(?:следующ(?:ую|ий|ее)\\s+)?(${fullRu})${E}`, F), table: WEEKDAY_RU, full: false },
+    { re: new RegExp(`${B}(?:в|во)\\s+(?:следующ(?:ую|ий|ее)\\s+)?(${fullRu})${E}`, F), table: WEEKDAY_RU },
     // bare «следующую пятницу»
-    { re: new RegExp(`${B}следующ(?:ую|ий|ее)\\s+(${fullRu})${E}`, F), table: WEEKDAY_RU, full: false },
+    { re: new RegExp(`${B}следующ(?:ую|ий|ее)\\s+(${fullRu})${E}`, F), table: WEEKDAY_RU },
     // «в пт» — короткая форма только с предлогом
-    { re: new RegExp(`${B}(?:в|во)\\s+(${shortRu})${E}`, F), table: WEEKDAY_RU_SHORT, full: false },
+    { re: new RegExp(`${B}(?:в|во)\\s+(${shortRu})${E}`, F), table: WEEKDAY_RU_SHORT },
     // «on friday», «on fri»
-    { re: new RegExp(`${B}on\\s+(?:next\\s+)?(${fullEn}|${shortEn})${E}`, F), table: { ...WEEKDAY_EN, ...WEEKDAY_EN_SHORT }, full: false },
+    { re: new RegExp(`${B}on\\s+(?:next\\s+)?(${fullEn}|${shortEn})${E}`, F), table: { ...WEEKDAY_EN, ...WEEKDAY_EN_SHORT } },
     // «next friday» — без on
-    { re: new RegExp(`${B}next\\s+(?:the\\s+)?(${fullEn}|${shortEn})${E}`, F), table: { ...WEEKDAY_EN, ...WEEKDAY_EN_SHORT }, full: false },
+    { re: new RegExp(`${B}next\\s+(?:the\\s+)?(${fullEn}|${shortEn})${E}`, F), table: { ...WEEKDAY_EN, ...WEEKDAY_EN_SHORT } },
   ];
 }
 
@@ -195,9 +198,11 @@ function weekdayDate(
   return localDateStringAfterDays(gap || (strictlyAfter ? 7 : 0), now);
 }
 
+const weekdays = weekdayRules();
+
 function weekdayCandidates(text: string, now: Date): Candidate[] {
   const out: Candidate[] = [];
-  for (const { re, table } of weekdayRules()) {
+  for (const { re, table } of weekdays) {
     for (const m of text.matchAll(re)) {
       const at = m.index ?? 0;
       const phrase = m[0];
@@ -215,13 +220,15 @@ function weekdayCandidates(text: string, now: Date): Candidate[] {
  * number, not a date: the boundaries refuse a date glued to a dot from
  * either side, so a version or a fraction stays a number.
  */
+const DB = String.raw`(?<![\p{L}\p{N}.])`;
+const full = new RegExp(`${DB}(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})(?!\\.\\d)${E}`, F);
+const iso = new RegExp(`${DB}(\\d{4}-\\d{2}-\\d{2})${E}`, F);
+const dm = new RegExp(`${DB}(\\d{1,2})\\.(\\d{1,2})(?![.\\d])${E}`, F);
 function absoluteCandidates(title: string, now: Date): Candidate[] {
   const out: Candidate[] = [];
   // Dates sit next to punctuation and digits differently from words: a
   // leading or trailing dot («2.5.6»), a letter or a digit glued to the day
   // must all keep the candidate out.
-  const DB = String.raw`(?<![\p{L}\p{N}.])`;
-  const full = new RegExp(`${DB}(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})(?!\\.\\d)${E}`, F);
   for (const m of title.matchAll(full)) {
     const at = m.index ?? 0;
     // The text keeps what was written; the stored date is unambiguous ISO.
@@ -230,13 +237,11 @@ function absoluteCandidates(title: string, now: Date): Candidate[] {
       out.push({ start: at, end: at + m[0].length, date: value });
     }
   }
-  const iso = new RegExp(`${DB}(\\d{4}-\\d{2}-\\d{2})${E}`, F);
   for (const m of title.matchAll(iso)) {
     const at = m.index ?? 0;
     const value = m[1];
     if (isValidDueDate(value)) out.push({ start: at, end: at + value.length, date: value });
   }
-  const dm = new RegExp(`${DB}(\\d{1,2})\\.(\\d{1,2})(?![.\\d])${E}`, F);
   for (const m of title.matchAll(dm)) {
     const at = m.index ?? 0;
     // Two-part numbers are also releases. Preserve common version contexts.

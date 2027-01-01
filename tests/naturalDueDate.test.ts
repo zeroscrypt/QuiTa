@@ -155,3 +155,9 @@ it("understands all three Russian forms of next weekday", () => {
   expect(extractNaturalDueDate("план в следующее воскресенье", NOW).dueDate).toBe("2026-10-18");
   expect(extractNaturalDueDate("план в следующую пятницу", FRIDAY).dueDate).toBe("2026-10-23");
 });
+
+it("reuses date rules without carrying the previous match position", () => {
+  for (const title of ["план завтра", "план 31.10", "план в пт", "план через месяц"]) {
+    for (let i = 0; i < 3; i++) expect(extractNaturalDueDate(title, NOW).cleanedTitle).toBe("план");
+  }
+});
