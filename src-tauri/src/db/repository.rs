@@ -1670,10 +1670,17 @@ fn sanitize_tab_color(raw: &str) -> String {
 /// updated, a new one is inserted. Tabs are restored before the tasks that
 /// reference them.
 pub fn import_tabs(conn: &mut Connection, tabs: &[Tab]) -> Result<(usize, usize), TaskError> {
+    let tx = conn.transaction()?;
+    let result = import_tabs_tx(&tx, tabs)?;
+    tx.commit()?;
+    Ok(result)
+}
+
+fn import_tabs_tx(tx: &Connection, tabs: &[Tab]) -> Result<(usize, usize), TaskError> {
     if tabs.is_empty() {
         return Ok((0, 0));
     }
-    let tx = conn.transaction()?;
+
     let (mut added, mut updated) = (0usize, 0usize);
 
     for tab in tabs {
@@ -1721,7 +1728,7 @@ pub fn import_tabs(conn: &mut Connection, tabs: &[Tab]) -> Result<(usize, usize)
             added += 1;
         }
     }
-    tx.commit()?;
+
     Ok((added, updated))
 }
 
@@ -1859,8 +1866,15 @@ pub fn update_settings(
     conn: &mut Connection,
     settings: &AppSettings,
 ) -> Result<AppSettings, TaskError> {
-    let theme = AppSettings::validate_theme(&settings.theme).map_err(TaskError::Internal)?;
     let tx = conn.transaction()?;
+    let result = update_settings_tx(&tx, settings)?;
+    tx.commit()?;
+    Ok(result)
+}
+
+fn update_settings_tx(tx: &Connection, settings: &AppSettings) -> Result<AppSettings, TaskError> {
+    let theme = AppSettings::validate_theme(&settings.theme).map_err(TaskError::Internal)?;
+
     tx.execute(
         "INSERT INTO settings (key, value) VALUES ('theme', ?1)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
@@ -1942,8 +1956,8 @@ pub fn update_settings(
             .clamp(MIN_BACKUP_COPIES, MAX_BACKUP_COPIES)
             .to_string()],
     )?;
-    tx.commit()?;
-    get_settings(conn)
+
+    get_settings(tx)
 }
 
 /// Merges tasks from an export file.
@@ -1956,11 +1970,18 @@ pub fn import_tasks(
     conn: &mut Connection,
     tasks: &[Task],
 ) -> Result<(usize, usize, usize), TaskError> {
+    let tx = conn.transaction()?;
+    let result = import_tasks_tx(&tx, tasks)?;
+    tx.commit()?;
+    Ok(result)
+}
+
+fn import_tasks_tx(tx: &Connection, tasks: &[Task]) -> Result<(usize, usize, usize), TaskError> {
     if tasks.is_empty() {
         return Ok((0, 0, 0));
     }
-    let tx = conn.transaction()?;
-    let fallback_tab = ensure_default_tab(&tx)?.id;
+
+    let fallback_tab = ensure_default_tab(tx)?.id;
     let now = now_rfc3339();
     let (mut added, mut updated, mut skipped) = (0usize, 0usize, 0usize);
 
@@ -2019,7 +2040,7 @@ pub fn import_tasks(
             skipped += 1;
         }
         let tab_id = ensure_task_tab(
-            &tx,
+            tx,
             task.tab_id
                 .clone()
                 .filter(|tab| {
@@ -2099,7 +2120,7 @@ pub fn import_tasks(
             added += 1;
         }
     }
-    preserve_active_children(&tx)?;
+    preserve_active_children(tx)?;
     // A former root can become a subtask while its local children are
     // absent from the snapshot. Lift them to the new root's child list.
     tx.execute(
@@ -2117,14 +2138,14 @@ pub fn import_tasks(
     if invalid {
         return Err(TaskError::ThirdLevelForbidden);
     }
-    preserve_active_children(&tx)?;
+    preserve_active_children(tx)?;
     tx.execute(
         "UPDATE tasks AS child SET tab_id = parent.tab_id
         FROM tasks AS parent WHERE child.parent_id = parent.id
         AND child.tab_id IS NOT parent.tab_id",
         [],
     )?;
-    tx.commit()?;
+
     Ok((added, updated, skipped))
 }
 
@@ -2256,4 +2277,33 @@ pub fn tab_stats(conn: &Connection) -> Result<Vec<TabStat>, TaskError> {
         })?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(stats)
+}
+
+pub struct ImportCounts {
+    pub tabs_added: usize,
+    pub tabs_updated: usize,
+    pub added: usize,
+    pub updated: usize,
+    pub skipped: usize,
+}
+
+pub fn import_snapshot(
+    conn: &mut Connection,
+    payload: &crate::domain::transfer::ExportPayload,
+) -> Result<ImportCounts, TaskError> {
+    let tx = conn.transaction()?;
+    let (tabs_added, tabs_updated) =
+        import_tabs_tx(&tx, payload.tabs.as_deref().unwrap_or_default())?;
+    let (added, updated, skipped) = import_tasks_tx(&tx, &payload.tasks)?;
+    if let Some(settings) = &payload.settings {
+        update_settings_tx(&tx, settings)?;
+    }
+    tx.commit()?;
+    Ok(ImportCounts {
+        tabs_added,
+        tabs_updated,
+        added,
+        updated,
+        skipped,
+    })
 }

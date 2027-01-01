@@ -121,18 +121,14 @@ pub async fn import_tasks(
 
     let summary = {
         let mut conn = db.lock().map_err(TaskError::Internal)?;
-        let (tabs_added, tabs_updated) = match &payload.tabs {
-            Some(tabs) => repository::import_tabs(&mut conn, tabs)?,
-            None => (0, 0),
-        };
-        let (added, updated, skipped) = repository::import_tasks(&mut conn, &payload.tasks)?;
-        let settings_restored = match &payload.settings {
-            Some(settings) => {
-                repository::import_settings(&mut conn, settings)?;
-                true
-            }
-            None => false,
-        };
+        let repository::ImportCounts {
+            tabs_added,
+            tabs_updated,
+            added,
+            updated,
+            skipped,
+        } = repository::import_snapshot(&mut conn, &payload)?;
+        let settings_restored = payload.settings.is_some();
         ImportSummary {
             path: path.display().to_string(),
             format: "json".to_string(),

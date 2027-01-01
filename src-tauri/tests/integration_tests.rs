@@ -3326,3 +3326,25 @@ fn merging_a_moved_root_keeps_local_children_visible_in_the_destination_tab() {
         assert_eq!(task.tab_id.as_ref(), Some(&tab.id));
     }
 }
+
+#[test]
+fn failed_settings_import_rolls_back_tabs_and_tasks() {
+    let mut c = open_test_db();
+    let mut tab = repository::ensure_default_tab(&c).unwrap();
+    let mut task = repository::create_task(&mut c, "original", None, None, false).unwrap();
+    let original = tab.name.clone();
+    tab.name = "changed".into();
+    task.title = "changed".into();
+    let mut settings = repository::get_settings(&c).unwrap();
+    settings.theme = "invalid".into();
+    let snapshot = transfer::ExportPayload {
+        version: 2,
+        exported_at: String::new(),
+        tabs: Some(vec![tab.clone()]),
+        tasks: vec![task.clone()],
+        settings: Some(settings),
+    };
+    assert!(repository::import_snapshot(&mut c, &snapshot).is_err());
+    assert_eq!(repository::get_tab(&c, &tab.id).unwrap().name, original);
+    assert_eq!(active_task(&c, &task.id).title, "original");
+}

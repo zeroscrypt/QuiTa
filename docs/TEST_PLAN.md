@@ -13,7 +13,7 @@
 | Набор | Команда | Тестов |
 |-------|---------|--------|
 | Rust unit | `cargo test --manifest-path src-tauri/Cargo.toml` | 49 |
-| Rust integration | то же | 121 |
+| Rust integration | то же | 122 |
 | Rust документация | то же (`tests/documentation.rs`) | 4 |
 | TypeScript | `pnpm test` | 199 |
 
