@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { updateStore, shouldAutoUpdate, isCheckDue } from '../src/stores/updateStore.svelte';
 
 /**
@@ -75,4 +75,20 @@ describe('update banner state', () => {
     // Exactly a full day is enough — the count starts at the last check.
     expect(isCheckDue(last, last + 24 * hour)).toBe(true);
   });
+});
+
+vi.mock('@tauri-apps/plugin-updater', () => ({ check: vi.fn() }));
+
+it('offers a changed release instead of installing an unseen version', async () => {
+  const { check } = await import('@tauri-apps/plugin-updater');
+  const downloadAndInstall = vi.fn();
+  const close = vi.fn();
+  vi.mocked(check).mockResolvedValueOnce({ version: '2.0.0', downloadAndInstall, close } as unknown as Awaited<ReturnType<typeof check>>);
+  updateStore.info = { version: '1.1.0', notes: '', date: '' };
+  await updateStore.update();
+  expect(downloadAndInstall).not.toHaveBeenCalled();
+  expect(close).toHaveBeenCalledOnce();
+  expect(updateStore.info?.version).toBe('2.0.0');
+  expect(updateStore.available).toBe(true);
+  updateStore.dismiss();
 });

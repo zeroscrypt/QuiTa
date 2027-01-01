@@ -19,6 +19,7 @@ export async function checkForUpdate(): Promise<UpdateInfo | null> {
   try {
     const update = await check();
     if (!update) return null;
+    await update.close();
     return {
       version: update.version,
       notes: update.body ?? '',
@@ -32,15 +33,19 @@ export async function checkForUpdate(): Promise<UpdateInfo | null> {
 /**
  * Downloads the release, applies it and restarts the app.
  *
- * The download is streamed so the caller can show progress; `onDone` fires
- * when the new binary is in place. Throws on a failed download or a failed
- * signature check — the caller decides whether that deserves a message.
+ * If the release changed, return the replacement offer without installing it.
  */
 export async function installUpdate(
+  expectedVersion: string,
   onProgress: (downloaded: number, total: number | null) => void,
-): Promise<string> {
+): Promise<UpdateInfo | null> {
   const update = await check();
   if (!update) throw new Error('no-update');
+
+  if (update.version !== expectedVersion) {
+    await update.close();
+    return { version: update.version, notes: update.body ?? '', date: update.date ?? '' };
+  }
 
   let downloaded = 0;
   let total: number | null = null;
@@ -59,9 +64,9 @@ export async function installUpdate(
         break;
     }
     onProgress(downloaded, total);
-  });
+  }).finally(() => update.close());
 
-  return update.version;
+  return null;
 }
 
 /** Restarts the app into the freshly installed version. */

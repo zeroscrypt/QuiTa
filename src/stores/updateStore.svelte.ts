@@ -105,17 +105,22 @@ class UpdateStore {
 
   /** Downloads, installs and restarts. */
   async update(): Promise<void> {
-    if (!this.info) return;
+    if (!this.info || this.state === 'downloading') return;
     this.state = 'downloading';
     this.error = null;
     this.downloaded = 0;
     this.total = null;
     try {
-      await installUpdate((downloaded, total) => {
+      const replacement = await installUpdate(this.info.version, (downloaded, total) => {
         this.downloaded = downloaded;
         this.total = total;
       });
       // The new binary is in place; restarting is what makes it live.
+      if (replacement) {
+        this.info = replacement;
+        this.state = 'available';
+        return;
+      }
       await relaunch();
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
