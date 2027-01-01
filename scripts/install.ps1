@@ -197,7 +197,9 @@ try {
       Write-Warning 'no signature published for this file; only the checksum was checked'
     }
     if (Test-Path $sigFile) {
-      & $minisign.Source -V -q -p $pubFile -m $file -x $sigFile
+      $decoded = Join-Path $tmp 'decoded.minisig'
+      [IO.File]::WriteAllBytes($decoded, [Convert]::FromBase64String([IO.File]::ReadAllText($sigFile)))
+      & $minisign.Source -V -q -p $pubFile -m $file -x $decoded
       if ($LASTEXITCODE -ne 0) { throw 'The signature does not match - refusing to install' }
       Write-Note 'signed by the release key'
     }

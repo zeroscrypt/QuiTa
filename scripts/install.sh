@@ -229,9 +229,12 @@ PUBKEY_B64='dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDk1NEUwMjBERDg3
 if command -v minisign >/dev/null 2>&1; then
   printf '%s' "$PUBKEY_B64" | base64 -d > "$TMP_DIR/quita.pub"
   if curl -fsSL -o "$TMP_DIR/$ASSET_NAME.sig" "${DOWNLOAD_BASE}/${ASSET_NAME}.sig"; then
+    # Tauri wraps the entire minisign text in Base64.
+    base64 -d < "$TMP_DIR/$ASSET_NAME.sig" > "$TMP_DIR/decoded.minisig" \
+      || die "invalid Tauri signature encoding"
     if minisign -V -q -p "$TMP_DIR/quita.pub" \
                  -m "$TMP_DIR/$ASSET_NAME" \
-                 -x "$TMP_DIR/$ASSET_NAME.sig"; then
+                 -x "$TMP_DIR/decoded.minisig"; then
       info "signed by the release key"
     else
       die "the signature does not match - refusing to install"

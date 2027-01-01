@@ -138,6 +138,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Test installer signature decoding
+        run: bash scripts/test-installer-signature.sh
+
       - name: Type check
         run: pnpm check
 
