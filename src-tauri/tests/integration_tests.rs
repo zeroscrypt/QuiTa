@@ -3348,3 +3348,24 @@ fn failed_settings_import_rolls_back_tabs_and_tasks() {
     assert_eq!(repository::get_tab(&c, &tab.id).unwrap().name, original);
     assert_eq!(active_task(&c, &task.id).title, "original");
 }
+
+#[test]
+fn stale_tab_timeout_cannot_remove_restored_tasks() {
+    let mut c = open_test_db();
+    let tab = repository::create_tab(&c, "A").unwrap();
+    let task = repository::create_task(&mut c, "keep", None, Some(&tab.id), false).unwrap();
+    let d = repository::delete_tab(&mut c, &tab.id).unwrap();
+    repository::restore_deleted_tab(&mut c, &tab.id, &d.task_ids).unwrap();
+    assert!(repository::finalize_tab_deletion(&mut c, &tab.id, 1)
+        .unwrap()
+        .moved
+        .is_empty());
+    repository::delete_tab(&mut c, &tab.id).unwrap();
+    assert!(
+        repository::finalize_pending_tab(&mut c, &tab.id, 1, Some("stale"))
+            .unwrap()
+            .moved
+            .is_empty()
+    );
+    assert_eq!(active_task(&c, &task.id).title, "keep");
+}

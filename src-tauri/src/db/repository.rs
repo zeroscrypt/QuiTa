@@ -1513,7 +1513,7 @@ pub fn delete_tab(conn: &mut Connection, id: &str) -> Result<TabDeletion, TaskEr
         rows.collect::<Result<Vec<_>, _>>()?
     };
 
-    let now = now_rfc3339();
+    let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
     tx.execute(
         "UPDATE tabs SET deleted_at = ?1, updated_at = ?1 WHERE id = ?2",
         rusqlite::params![now, id],
@@ -1543,9 +1543,23 @@ pub fn finalize_tab_deletion(
     tab_id: &str,
     limit: i64,
 ) -> Result<TrashSweep, TaskError> {
+    finalize_pending_tab(conn, tab_id, limit, None)
+}
+
+pub fn finalize_pending_tab(
+    conn: &mut Connection,
+    tab_id: &str,
+    limit: i64,
+    deleted_at: Option<&str>,
+) -> Result<TrashSweep, TaskError> {
     let mut conn_tx = conn.transaction()?;
     let tx = &mut conn_tx;
 
+    let pending:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM tabs WHERE id=?1 AND deleted_at IS NOT NULL AND (?2 IS NULL OR deleted_at=?2))",
+    rusqlite::params![tab_id,deleted_at],|r|r.get(0))?;
+    if !pending {
+        return Ok(TrashSweep::empty());
+    }
     let task_ids: Vec<String> = {
         let mut stmt = tx.prepare(
             "SELECT id FROM tasks WHERE tab_id = ?1 AND deleted_at IS NULL ORDER BY sort_order ASC",

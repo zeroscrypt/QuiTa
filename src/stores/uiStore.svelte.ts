@@ -185,7 +185,9 @@ export class UiStore {
   /** Takes back whichever move the notice is about. Safe to call twice. */
   async undo(): Promise<boolean> {
     const pending = this.pendingUndo;
-    if (!pending) return false;
+    if (!pending || pending.timer === null) return false;
+    clearInterval(pending.timer);
+    pending.timer = null;
     // Cleared only once the undo actually went through. Doing it first meant a
     // failed call left the user with no way back and no explanation: the notice
     // was gone and the nesting had become permanent.
@@ -196,10 +198,11 @@ export class UiStore {
         await tabStore.restore(pending.deletion);
       }
     } catch (e) {
+      if (this.pendingUndo === pending) this.startUndo(pending);
       taskStore.showError(e);
       return false;
     }
-    this.clearUndo();
+    if (this.pendingUndo === pending) this.clearUndo();
     await taskStore.load();
     return true;
   }

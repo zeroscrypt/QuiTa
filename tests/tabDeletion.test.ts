@@ -107,8 +107,21 @@ describe("deleting a tab", () => {
       await vi.advanceTimersByTimeAsync(1000);
     }
 
-    expect(invoke).toHaveBeenCalledWith("finalize_tab_deletion", { id: TAB_ID });
+    expect(invoke).toHaveBeenCalledWith("finalize_tab_deletion", { id: TAB_ID, deletedAt: makeDeletion().tab.deletedAt });
     expect(uiStore.undoNotice).toBeNull();
+  });
+
+  it("pauses expiry while a slow undo is running", async () => {
+    const { uiStore } = await import("../src/stores/uiStore.svelte");
+    answerDelete();
+    let finish!: () => void;
+    invoke.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
+    uiStore.announceTabDeletion(makeDeletion());
+    const undo = uiStore.undo();
+    await vi.advanceTimersByTimeAsync(12000);
+    expect(invoke.mock.calls.some(([name]) => name === "finalize_tab_deletion")).toBe(false);
+    finish();
+    expect(await undo).toBe(true);
   });
 
   it("sends nothing to the trash when the user undoes inside the window", async () => {

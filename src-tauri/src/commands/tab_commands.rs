@@ -62,12 +62,14 @@ pub async fn delete_tab(
 /// its bound, and a bound that holds only for single tasks is not a bound.
 #[tauri::command]
 pub async fn finalize_tab_deletion(
+    deleted_at: String,
     id: TaskId,
     db: State<'_, Db>,
 ) -> Result<DeleteOutcome, TaskError> {
     let mut conn = db.lock().map_err(TaskError::Internal)?;
     let settings = repository::get_settings(&conn)?;
-    let sweep = repository::finalize_tab_deletion(&mut conn, &id, settings.trash_limit)?;
+    let sweep =
+        repository::finalize_pending_tab(&mut conn, &id, settings.trash_limit, Some(&deleted_at))?;
     Ok(DeleteOutcome {
         deleted: sweep.moved,
         evicted: sweep.evicted,

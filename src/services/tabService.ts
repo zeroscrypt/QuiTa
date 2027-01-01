@@ -37,10 +37,10 @@ export function deleteTab(id: TaskId): Promise<TabDeletion> {
 }
 
 /** Sends a hidden tab's tasks to the trash; called when the window passes. */
-export function finalizeTabDeletion(id: TaskId): Promise<DeleteOutcome> {
+export function finalizeTabDeletion(id: TaskId, deletedAt: string): Promise<DeleteOutcome> {
   // Reports what the trash pushed out: a whole tab arriving at once is the
   // fastest way past the bound, so the rule has to hold here too.
-  return invoke<DeleteOutcome>("finalize_tab_deletion", { id });
+  return invoke<DeleteOutcome>("finalize_tab_deletion", { id, deletedAt });
 }
 
 /** Finishes a deletion whose window was cut short by the app closing. */

@@ -142,7 +142,8 @@ class TabStore {
    * can easily run twice.
    */
   async finalize(deletion: TabDeletion): Promise<Task[]> {
-    const outcome = await tabService.finalizeTabDeletion(deletion.tab.id);
+    if (!deletion.tab.deletedAt) return [];
+    const outcome = await tabService.finalizeTabDeletion(deletion.tab.id, deletion.tab.deletedAt);
     return outcome.evicted;
   }
 
