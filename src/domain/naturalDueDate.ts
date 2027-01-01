@@ -99,7 +99,7 @@ function resolveDuration(count: number, unit: Unit, now: Date): string {
 }
 
 /** Names that are a fixed offset from today. */
-function fixedDayCandidates(lower: string, now: Date): Candidate[] {
+function fixedDayCandidates(text: string, now: Date): Candidate[] {
   const names: Array<[string, number]> = [
     ['сегодня', 0], ['today', 0],
     ['завтра', 1], ['tomorrow', 1],
@@ -108,7 +108,7 @@ function fixedDayCandidates(lower: string, now: Date): Candidate[] {
   const out: Candidate[] = [];
   for (const [name, days] of names) {
     const re = new RegExp(`${B}${name}${E}`, F);
-    for (const m of lower.matchAll(re)) {
+    for (const m of text.matchAll(re)) {
       const at = m.index ?? 0;
       out.push({ start: at, end: at + m[0].length, date: localDateStringAfterDays(days, now) });
     }
@@ -121,7 +121,7 @@ function fixedDayCandidates(lower: string, now: Date): Candidate[] {
  * The preposition is mandatory: bare «неделю» is a word in a sentence,
  * not a deadline.
  */
-function durationCandidates(lower: string, now: Date): Candidate[] {
+function durationCandidates(text: string, now: Date): Candidate[] {
   const ruDays = String.raw`(?:день|дня|дню|днём|днями|дней|дни|дн)`;
   const ruWeeks = String.raw`(?:неделю|недели|неделях|недель|нед)`;
   const rules: Array<[RegExp, Unit]> = [
@@ -137,7 +137,7 @@ function durationCandidates(lower: string, now: Date): Candidate[] {
   ];
   const out: Candidate[] = [];
   for (const [re, unit] of rules) {
-    for (const m of lower.matchAll(re)) {
+    for (const m of text.matchAll(re)) {
       const at = m.index ?? 0;
       const count = readCount(m[1]);
       // 365 is the ceiling both for «через 400 недель»-style extremes and
@@ -149,9 +149,9 @@ function durationCandidates(lower: string, now: Date): Candidate[] {
   }
   // «in a week» and friends: the unit itself carries the size, no numeral.
   const enOne = new RegExp(`${B}in a (day|week|month|year)${E}`, F);
-  for (const m of lower.matchAll(enOne)) {
+  for (const m of text.matchAll(enOne)) {
     const at = m.index ?? 0;
-    const unit = m[1] as Unit;
+    const unit = m[1].toLowerCase() as Unit;
     out.push({ start: at, end: at + m[0].length, date: resolveDuration(1, unit, now) });
   }
   return out;
@@ -189,17 +189,17 @@ function weekdayDate(
   table: Record<string, number>,
   now: Date,
 ): string | null {
-  const day = table[name];
+  const day = table[name.toLowerCase()];
   if (day === undefined) return null;
   const strictlyAfter = /следую|next/i.test(match);
   const gap = (day - now.getDay() + 7) % 7;
   return localDateStringAfterDays(gap || (strictlyAfter ? 7 : 0), now);
 }
 
-function weekdayCandidates(lower: string, now: Date): Candidate[] {
+function weekdayCandidates(text: string, now: Date): Candidate[] {
   const out: Candidate[] = [];
   for (const { re, table } of weekdayRules()) {
-    for (const m of lower.matchAll(re)) {
+    for (const m of text.matchAll(re)) {
       const at = m.index ?? 0;
       const phrase = m[0];
       const date = weekdayDate(phrase, m[1] ?? '', table, now);
@@ -279,11 +279,10 @@ function toLocalDate(date: Date): string {
  * Everything unrecognized stays exactly as it was typed.
  */
 export function extractNaturalDueDate(raw: string, now: Date = new Date()): NaturalDueDate {
-  const lower = raw.toLowerCase();
   const candidates = [
-    ...fixedDayCandidates(lower, now),
-    ...durationCandidates(lower, now),
-    ...weekdayCandidates(lower, now),
+    ...fixedDayCandidates(raw, now),
+    ...durationCandidates(raw, now),
+    ...weekdayCandidates(raw, now),
     ...absoluteCandidates(raw, now),
   ];
   if (candidates.length === 0) return { dueDate: null, cleanedTitle: raw };

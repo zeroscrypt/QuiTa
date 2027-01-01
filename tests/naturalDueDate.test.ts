@@ -131,3 +131,9 @@ describe("the guard rails", () => {
     expect(r.cleanedTitle).toBe("созвон, за неделю до релиза");
   });
 });
+
+it("uses offsets in the original title even when casing expands a character", () => {
+  expect(extractNaturalDueDate("İstanbul ЗАВТРА утром", NOW).cleanedTitle).toBe("İstanbul утром");
+  expect(extractNaturalDueDate("İstanbul ON FRIDAY", NOW).dueDate).toBe("2026-10-16");
+  expect(extractNaturalDueDate("İstanbul IN A WEEK", NOW).dueDate).toBe("2026-10-21");
+});
