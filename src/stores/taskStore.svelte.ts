@@ -10,7 +10,31 @@ import { settingsStore } from './settingsStore.svelte';
 import { tabStore } from './tabStore.svelte';
 import { uiStore } from './uiStore.svelte';
 
+import { SearchStore } from './searchStore.svelte';
+import { TrashStore } from './trashStore.svelte';
+
 class TaskStore {
+  private results = new SearchStore(error => this.showError(error));
+  private trash = new TrashStore(error => this.showError(error));
+
+  get searchQuery() { return this.results.searchQuery; }
+  set searchQuery(value: string) { this.results.searchQuery = value; }
+  get searchResult() { return this.results.searchResult; }
+  set searchResult(value: SearchResult | null) { this.results.searchResult = value; }
+  get searching() { return this.results.searching; }
+  search(query: string) { return this.results.search(query); }
+  clearSearch() { this.results.clearSearch(); }
+  refreshSearch() { return this.results.refreshSearch(); }
+
+  get deleted() { return this.trash.deleted; }
+  set deleted(value: Task[]) { this.trash.deleted = value; }
+  get deletedTotal() { return this.trash.deletedTotal; }
+  set deletedTotal(value: number) { this.trash.deletedTotal = value; }
+  get loadingMoreDeleted() { return this.trash.loadingMoreDeleted; }
+  get hasMoreDeleted() { return this.trash.hasMoreDeleted; }
+  loadDeleted() { return this.trash.loadDeleted(); }
+  loadMoreDeleted() { return this.trash.loadMoreDeleted(); }
+
   nodes = $state<TaskNode[]>([]);
   loading = $state(true);
   saving = $state(false);
@@ -24,10 +48,6 @@ class TaskStore {
   notice = $state<string | null>(null);
   private noticeTimer: ReturnType<typeof setTimeout> | null = null;
 
-  searchQuery = $state('');
-  searchResult = $state<SearchResult | null>(null);
-  searching = $state(false);
-
   expanded = $state<ReadonlySet<string>>(new Set<string>());
   /** Explicitly closed tasks, used while "always expand" is on. */
   collapsed = $state<ReadonlySet<string>>(new Set<string>());
@@ -38,21 +58,6 @@ class TaskStore {
    * here, not inside a component where it would die with the row.
    */
   selectedTaskId = $state<TaskId | null>(null);
-  deleted = $state<Task[]>([]);
-  /**
-   * How many tasks are in the trash in total, which is not the same as how many
-   * are loaded. The two were conflated until now: the header said 200, and so
-   * did the "delete everything" dialog, while the delete itself removed every
-   * row. A user agreeing to remove 200 and losing 300 is not a rounding error.
-   */
-  deletedTotal = $state(0);
-  loadingMoreDeleted = $state(false);
-
-  /** True while the bin holds tasks the list has not been asked for yet. */
-  get hasMoreDeleted(): boolean {
-    return this.deleted.length < this.deletedTotal;
-  }
-
   /**
    * Tab badges count every task of a tab, including rows the current filter
    * hides, so they cannot be derived from `nodes`. Any operation that changes
@@ -63,7 +68,6 @@ class TaskStore {
   }
 
   private errorTimer: ReturnType<typeof setTimeout> | null = null;
-  private searchRequestId = 0;
   private unlistenShortcut: UnlistenFn | null = null;
 
   async init(): Promise<void> {
@@ -500,49 +504,6 @@ class TaskStore {
     }
   }
 
-  async search(query: string): Promise<void> {
-    this.searchQuery = query;
-    const trimmed = query.trim();
-    if (trimmed.length === 0) {
-      this.searchRequestId++;
-      this.searchResult = null;
-      this.searching = false;
-      return;
-    }
-    const tabId = untrack(() => tabStore.activeTabId);
-    // Guard against out-of-order responses while typing fast.
-    const requestId = ++this.searchRequestId;
-    this.searching = true;
-    try {
-      const result = await taskService.searchTasks(trimmed, tabId);
-      if (requestId !== this.searchRequestId) return;
-      this.searchResult = result;
-    } catch (e) {
-      if (requestId !== this.searchRequestId) return;
-      this.showError(e);
-      this.searchResult = null;
-    } finally {
-      if (requestId === this.searchRequestId) this.searching = false;
-    }
-  }
-
-  clearSearch(): void {
-    this.searchQuery = '';
-    this.searchResult = null;
-    this.searching = false;
-    this.searchRequestId++;
-  }
-
-  /**
-   * Re-runs the active query against the current tab. Does nothing when the
-   * search is empty — the list is reloaded separately, and doing it here too
-   * would issue two `list_tasks` calls per tab switch.
-   */
-  async refreshSearch(): Promise<void> {
-    const query = untrack(() => this.searchQuery);
-    if (query.trim().length > 0) await this.search(query);
-  }
-
   /**
  * Expansion state depends on the "always expand subtasks" preference:
  *  - preference on  → everything is open unless the id is in `collapsed`
@@ -578,40 +539,6 @@ toggleExpanded(id: TaskId): void {
   collapseAll(): void {
     this.collapsed = new Set(this.nodes.filter((n) => n.children.length > 0).map((n) => n.task.id));
     this.expanded = new Set();
-  }
-
-  async loadDeleted(): Promise<void> {
-    try {
-      const page = await taskService.listDeletedTasks(0);
-      this.deleted = page.tasks;
-      this.deletedTotal = page.total;
-    } catch (e) {
-      this.showError(e);
-    }
-  }
-
-  /**
-   * Appends the next window of the trash.
-   *
-   * The page size is a rendering bound, not a limit on the data: a task past
-   * the first window still has to be restorable, and the only way to reach it
-   * is to have it on screen.
-   */
-  async loadMoreDeleted(): Promise<void> {
-    if (this.loadingMoreDeleted || !this.hasMoreDeleted) return;
-    this.loadingMoreDeleted = true;
-    try {
-      const page = await taskService.listDeletedTasks(this.deleted.length);
-      // A task restored or purged in another view can shift the window, so the
-      // same row can arrive twice; the list is keyed by id and would throw.
-      const known = new Set(this.deleted.map((task) => task.id));
-      this.deleted = [...this.deleted, ...page.tasks.filter((task) => !known.has(task.id))];
-      this.deletedTotal = page.total;
-    } catch (e) {
-      this.showError(e);
-    } finally {
-      this.loadingMoreDeleted = false;
-    }
   }
 
   private applyUpdated(updated: Task[]): void {
