@@ -318,7 +318,7 @@ therefore testable without a window.
 | `pnpm tauri dev` | Run with hot reload |
 | `pnpm tauri build` | Installers for the current platform |
 | `pnpm check` | Svelte and TypeScript types |
-| `pnpm test` | 204 unit tests |
+| `pnpm test` | 205 unit tests |
 | `cargo test --manifest-path src-tauri/Cargo.toml` | 177 Rust tests (50 unit + 123 integration against a real database + 4 guarding the docs) |
 | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets` | Lints, errors as warnings |
 | `cargo audit` | Vulnerabilities in dependencies |

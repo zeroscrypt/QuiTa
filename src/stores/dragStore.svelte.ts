@@ -53,7 +53,8 @@ class DragStore {
   }
 
   begin(event: PointerEvent, task: Task): void {
-    if (event.button !== 0) return;
+    // Search positions refer to a filtered tree, not the persisted order.
+    if (event.button !== 0 || taskStore.searchQuery.trim()) return;
     const target = event.target as HTMLElement;
     // Buttons, inputs and menus keep their normal behaviour.
     if (target.closest('button, input, textarea, .menu, .switch')) return;
@@ -194,7 +195,7 @@ class DragStore {
     const source = this.source;
     const { hoverTabId, hoverParentId, dropIndex, dropParentId, zone } = this;
     this.reset();
-    if (!source) return;
+    if (!source || taskStore.searchQuery.trim()) return;
 
     if (hoverTabId && hoverTabId !== tabStore.activeTabId) {
       await taskStore.moveToTab(source.id, hoverTabId);

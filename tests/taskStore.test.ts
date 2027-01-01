@@ -392,3 +392,12 @@ it("refreshes active search when a match is renamed", async () => {
   expect(taskStore.searchResult?.roots).toEqual([]);
   taskStore.clearSearch();
 });
+
+it("does not start a reorder in a filtered search tree", async () => {
+  const { taskStore } = await import("../src/stores/taskStore.svelte");
+  const { dragStore } = await import("../src/stores/dragStore.svelte");
+  taskStore.searchQuery = "filtered";
+  dragStore.begin({ button: 0, target: { closest: () => null } } as unknown as PointerEvent, makeTask());
+  expect(dragStore.sourceId).toBeNull();
+  taskStore.clearSearch();
+});
