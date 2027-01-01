@@ -550,13 +550,34 @@ pub fn list_task_nodes(
     tab_id: Option<&str>,
 ) -> Result<Vec<TaskNode>, TaskError> {
     let roots = list_roots(conn, include_completed, tab_id)?;
-    let mut nodes = Vec::with_capacity(roots.len());
-    for root in roots {
-        let children = list_subtasks(conn, &root.id)?;
-        nodes.push(TaskNode {
-            task: root,
-            children,
-        });
+    if roots.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut nodes: Vec<_> = roots
+        .into_iter()
+        .map(|task| TaskNode {
+            task,
+            children: Vec::new(),
+        })
+        .collect();
+    let positions: std::collections::HashMap<_, _> = nodes
+        .iter()
+        .enumerate()
+        .map(|(index, node)| (node.task.id.clone(), index))
+        .collect();
+    // Load the visible roots' children in one pass, including closed children.
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {TASK_COLUMNS} FROM tasks
+        WHERE parent_id IN (SELECT id FROM tasks WHERE parent_id IS NULL
+          AND deleted_at IS NULL AND (?1 IS NULL OR tab_id = ?1)
+          AND (?2 OR (completed_at IS NULL AND not_relevant_at IS NULL)))
+          AND deleted_at IS NULL ORDER BY parent_id,sort_order"
+    ))?;
+    for row in stmt.query_map(rusqlite::params![tab_id, include_completed], row_to_task)? {
+        let child = row?;
+        if let Some(&index) = child.parent_id.as_ref().and_then(|id| positions.get(id)) {
+            nodes[index].children.push(child);
+        }
     }
     Ok(nodes)
 }

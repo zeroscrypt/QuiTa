@@ -3414,3 +3414,41 @@ fn failed_same_second_backup_preserves_last_good_copy() {
     backup::create_backup(&c, &dir, 1, now).unwrap();
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn batched_tree_matches_single_parent_queries_across_tabs_and_filters() {
+    let mut c = open_test_db();
+    let home = repository::ensure_default_tab(&c).unwrap();
+    let other = repository::create_tab(&c, "Other").unwrap();
+    for tab in [&home, &other] {
+        for i in 0..5 {
+            let root = repository::create_task(&mut c, "root", None, Some(&tab.id), false).unwrap();
+            for name in ["last", "first", "deleted"] {
+                let child =
+                    repository::create_task(&mut c, name, Some(&root.id), None, false).unwrap();
+                if name == "deleted" {
+                    repository::soft_delete_task(&mut c, &child.id).unwrap();
+                }
+            }
+            if i == 0 {
+                repository::toggle_completion(&mut c, &root.id, true).unwrap();
+            }
+        }
+    }
+    for tab in [Some(home.id.as_str()), None] {
+        for show in [true, false] {
+            let nodes = repository::list_task_nodes(&c, show, tab).unwrap();
+            assert_eq!(
+                nodes.len(),
+                repository::list_roots(&c, show, tab).unwrap().len()
+            );
+            for node in nodes {
+                let expected = repository::list_subtasks(&c, &node.task.id).unwrap();
+                assert_eq!(
+                    node.children.iter().map(|t| &t.id).collect::<Vec<_>>(),
+                    expected.iter().map(|t| &t.id).collect::<Vec<_>>()
+                );
+            }
+        }
+    }
+}
