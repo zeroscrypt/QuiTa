@@ -144,3 +144,8 @@ it("keeps multi-part releases and software versions in the title", () => {
   }
   expect(extractNaturalDueDate("Python 3.12 завтра", NOW).cleanedTitle).toBe("Python 3.12");
 });
+
+it("finds the next leap day including across 2100", () => {
+  expect(extractNaturalDueDate("Отчёт 29.02", NOW).dueDate).toBe("2028-02-29");
+  expect(extractNaturalDueDate("Отчёт 29.02", new Date(2096, 2, 1)).dueDate).toBe("2104-02-29");
+});

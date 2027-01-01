@@ -242,13 +242,17 @@ function absoluteCandidates(title: string, now: Date): Candidate[] {
     const at = m.index ?? 0;
     // Two-part numbers are also releases. Preserve common version contexts.
     if (/(?:^|\s)(?:верси[яию]|version|python|node(?:\.js)?|java|php|ruby|go|rust|quita|обновить до|upgrade to)\s+$/iu.test(title.slice(0, at))) continue;
-    let date = formatDate(now.getFullYear(), Number(m[2]), Number(m[1]));
-    // The nearest occurrence: a passed date rolls over to next year.
-    if (!isValidDueDate(date) || date < todayLocalDateString(now)) {
-      date = formatDate(now.getFullYear() + 1, Number(m[2]), Number(m[1]));
+    const month = Number(m[2]);
+    const day = Number(m[1]);
+    // The leap years around a non-leap century can be eight years apart.
+    const horizon = month === 2 && day === 29 ? 8 : 1;
+    for (let offset = 0; offset <= horizon; offset++) {
+      const date = formatDate(now.getFullYear() + offset, month, day);
+      if (isValidDueDate(date) && date >= todayLocalDateString(now)) {
+        out.push({ start: at, end: at + m[0].length, date });
+        break;
+      }
     }
-    // Impossible both years (say 31.02) — not a date.
-    if (isValidDueDate(date)) out.push({ start: at, end: at + m[0].length, date });
   }
   return out;
 }
