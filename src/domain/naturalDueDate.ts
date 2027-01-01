@@ -130,7 +130,6 @@ function durationCandidates(text: string, now: Date): Candidate[] {
     [new RegExp(`${B}(?:за|через|в течение)\\s+(?:${NUMERAL})?\\s*меся[цасуе][а-яё]*${E}`, F), 'month'],
     [new RegExp(`${B}(?:за|через|в течение)\\s+(?:${NUMERAL})?\\s*(?:год[аоу]*|лет)${E}`, F), 'year'],
     [new RegExp(`${B}in\\s*${NUMERAL}\\s*days?${E}`, F), 'day'],
-    [new RegExp(`${B}in\\s*${NUMERAL}\\s*days?${E}`, F), 'day'],
     [new RegExp(`${B}in\\s*${NUMERAL}\\s*weeks?${E}`, F), 'week'],
     [new RegExp(`${B}in\\s*${NUMERAL}\\s*months?${E}`, F), 'month'],
     [new RegExp(`${B}in\\s*${NUMERAL}\\s*years?${E}`, F), 'year'],
@@ -170,9 +169,9 @@ function weekdayRules(): Array<{ re: RegExp; table: Record<string, number>; full
   const shortEn = Object.keys(WEEKDAY_EN_SHORT).join('|');
   return [
     // «в следующую пятницу», «в пятницу»
-    { re: new RegExp(`${B}(?:в|во)\\s+(?:следующую\\s+)?(${fullRu})${E}`, F), table: WEEKDAY_RU, full: false },
+    { re: new RegExp(`${B}(?:в|во)\\s+(?:следующ(?:ую|ий|ее)\\s+)?(${fullRu})${E}`, F), table: WEEKDAY_RU, full: false },
     // bare «следующую пятницу»
-    { re: new RegExp(`${B}следующую\\s+(${fullRu})${E}`, F), table: WEEKDAY_RU, full: false },
+    { re: new RegExp(`${B}следующ(?:ую|ий|ее)\\s+(${fullRu})${E}`, F), table: WEEKDAY_RU, full: false },
     // «в пт» — короткая форма только с предлогом
     { re: new RegExp(`${B}(?:в|во)\\s+(${shortRu})${E}`, F), table: WEEKDAY_RU_SHORT, full: false },
     // «on friday», «on fri»

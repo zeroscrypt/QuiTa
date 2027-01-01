@@ -149,3 +149,9 @@ it("finds the next leap day including across 2100", () => {
   expect(extractNaturalDueDate("Отчёт 29.02", NOW).dueDate).toBe("2028-02-29");
   expect(extractNaturalDueDate("Отчёт 29.02", new Date(2096, 2, 1)).dueDate).toBe("2104-02-29");
 });
+
+it("understands all three Russian forms of next weekday", () => {
+  expect(extractNaturalDueDate("план в следующий понедельник", NOW).dueDate).toBe("2026-10-19");
+  expect(extractNaturalDueDate("план в следующее воскресенье", NOW).dueDate).toBe("2026-10-18");
+  expect(extractNaturalDueDate("план в следующую пятницу", FRIDAY).dueDate).toBe("2026-10-23");
+});
