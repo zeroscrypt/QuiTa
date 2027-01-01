@@ -106,6 +106,7 @@ class TaskStore {
       const nodes = await taskService.listTasks(includeCompleted, tabId);
       if (request !== this.loadRequestId || tabId !== untrack(() => tabStore.activeTabId)) return;
       this.nodes = nodes;
+      void this.refreshSearch();
       // Tab badges count every task of the tab, including the ones this
       // filter hides, so they are fetched separately.
       this.touchTabCounts();
@@ -181,6 +182,7 @@ class TaskStore {
         : [...this.nodes, { task, children: [] }]
       ).sort((a, b) => a.task.sortOrder - b.task.sortOrder);
       this.touchTabCounts();
+      void this.refreshSearch();
       return true;
     } catch (e) {
       this.showError(e);
@@ -202,6 +204,7 @@ class TaskStore {
           : node,
       );
       this.touchTabCounts();
+      void this.refreshSearch();
       return true;
     } catch (e) {
       this.showError(e);
@@ -410,6 +413,7 @@ class TaskStore {
       }
       this.expanded = expanded;
       this.collapsed = collapsed;
+      void this.refreshSearch();
       this.touchTabCounts();
       // A removed row cannot stay the keyboard's target: the hotkey would try
       // to mark a task that is already in the bin.
@@ -460,7 +464,7 @@ class TaskStore {
       await taskService.restoreTask(id);
       await tabStore.reload();
       await this.load();
-      await this.refreshSearch();
+
     } catch (e) {
       this.showError(e);
       await this.load();
@@ -523,6 +527,7 @@ class TaskStore {
     this.searchQuery = query;
     const trimmed = query.trim();
     if (trimmed.length === 0) {
+      this.searchRequestId++;
       this.searchResult = null;
       this.searching = false;
       return;
@@ -633,6 +638,7 @@ toggleExpanded(id: TaskId): void {
   }
 
   private applyUpdated(updated: Task[]): void {
+    void this.refreshSearch();
     const byId = new Map<string, Task>(updated.map((t) => [t.id, t]));
     const showCompleted = settingsStore.showCompleted;
     this.nodes = this.nodes

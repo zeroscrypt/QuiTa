@@ -381,3 +381,14 @@ it("ignores late loads and insertions from another tab", async () => {
   await Promise.all([old, added]);
   expect(taskStore.nodes.map(n => n.task.id)).toEqual(["b"]);
 });
+
+it("refreshes active search when a match is renamed", async () => {
+  const { taskStore } = await import("../src/stores/taskStore.svelte");
+  taskStore.searchQuery = "before";
+  taskStore.searchResult = { roots: [makeTask({ title: "before" })], matchedSubtasks: [] };
+  invoke.mockReset().mockResolvedValueOnce(makeTask({ title: "after" }))
+    .mockResolvedValueOnce({ roots: [], matchedSubtasks: [] });
+  await taskStore.rename("id-1", "after");
+  expect(taskStore.searchResult?.roots).toEqual([]);
+  taskStore.clearSearch();
+});
