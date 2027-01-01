@@ -205,7 +205,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'yes'
     name: Tauri build (macOS Apple Silicon)
-    runs-on: macos-14
+    runs-on: macos-15
     # A stuck job must not hold a runner for the six hours GitHub allows.
     timeout-minutes: 60
     steps:
