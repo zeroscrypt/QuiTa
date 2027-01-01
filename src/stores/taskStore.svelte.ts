@@ -649,7 +649,7 @@ toggleExpanded(id: TaskId): void {
       })
       .filter((node) => node.task.deletedAt === null)
       // Completed tasks disappear from the list unless the user opted in.
-      .filter((node) => showCompleted || node.task.completedAt === null);
+      .filter((node) => showCompleted || !isClosed(node.task));
   }
 
   showError(e: unknown): void {

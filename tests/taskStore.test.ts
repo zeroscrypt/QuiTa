@@ -401,3 +401,14 @@ it("does not start a reorder in a filtered search tree", async () => {
   expect(dragStore.sourceId).toBeNull();
   taskStore.clearSearch();
 });
+
+it("hides a newly irrelevant root just like a fresh query", async () => {
+  const { taskStore } = await import("../src/stores/taskStore.svelte");
+  const { settingsStore } = await import("../src/stores/settingsStore.svelte");
+  settingsStore.showCompleted = false;
+  taskStore.nodes = [{ task: makeTask(), children: [] }];
+  invoke.mockReset().mockResolvedValueOnce({ updated: [makeTask({ notRelevantAt: "2026-01-01" })] })
+    .mockResolvedValue([]);
+  await taskStore.toggleNotRelevant("id-1");
+  expect(taskStore.nodes).toEqual([]);
+});
