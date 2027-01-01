@@ -41,18 +41,28 @@ pub fn render(payload: &ExportPayload) -> Result<String, TaskError> {
 /// error: those formats existed in earlier builds, so a user may still have one
 /// on disk and deserves to know why it will not load.
 pub fn parse(contents: &str) -> Result<ExportPayload, TaskError> {
-    if let Some(kind) = foreign_format(contents) {
-        return Err(TaskError::ImportParse(format!(
-            "only JSON is supported now; this file looks like {kind}. \
-             Export it as JSON from an older build, or convert it with any JSON tool."
+    let payload: ExportPayload = serde_json::from_str(contents).map_err(|error| {
+        if let Some(kind) = foreign_format(contents) {
+            TaskError::ImportParse(format!("only JSON is supported now; this file looks like {kind}. Export it as JSON from an older build."))
+        } else {
+            TaskError::ImportParse(error.to_string())
+        }
+    })?;
+    if !matches!(payload.version, 1 | 2) {
+        return Err(TaskError::UnknownFormat(format!(
+            "JSON v{}",
+            payload.version
         )));
     }
-    serde_json::from_str(contents).map_err(|e| TaskError::ImportParse(e.to_string()))
+    Ok(payload)
 }
 
 /// Recognises the two formats that are no longer accepted, for a clear message.
 fn foreign_format(contents: &str) -> Option<&'static str> {
     let trimmed = contents.trim_start();
+    if trimmed.starts_with(['{', '[']) {
+        return None;
+    }
     if trimmed.starts_with('<') {
         return Some("XML");
     }
@@ -137,6 +147,15 @@ mod tests {
         assert!(parsed.tabs.is_none());
         assert!(parsed.settings.is_none());
         assert_eq!(parsed.tasks.len(), 1);
+    }
+
+    #[test]
+    fn spaced_json_is_valid_but_future_versions_are_not() {
+        assert!(parse(r#"{"version": 2, "exportedAt": "x", "tasks": []}"#).is_ok());
+        assert!(matches!(
+            parse(r#"{"version": 3, "exportedAt": "x"}"#),
+            Err(TaskError::UnknownFormat(_))
+        ));
     }
 
     #[test]
