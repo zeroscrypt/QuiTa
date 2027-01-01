@@ -137,3 +137,10 @@ it("uses offsets in the original title even when casing expands a character", ()
   expect(extractNaturalDueDate("İstanbul ON FRIDAY", NOW).dueDate).toBe("2026-10-16");
   expect(extractNaturalDueDate("İstanbul IN A WEEK", NOW).dueDate).toBe("2026-10-21");
 });
+
+it("keeps multi-part releases and software versions in the title", () => {
+  for (const title of ["Обновить до 1.2.2026.4", "Обновить Python 3.12", "version 3.10"]) {
+    expect(extractNaturalDueDate(title, NOW)).toEqual({ dueDate: null, cleanedTitle: title });
+  }
+  expect(extractNaturalDueDate("Python 3.12 завтра", NOW).cleanedTitle).toBe("Python 3.12");
+});

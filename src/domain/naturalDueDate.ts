@@ -222,7 +222,7 @@ function absoluteCandidates(title: string, now: Date): Candidate[] {
   // leading or trailing dot («2.5.6»), a letter or a digit glued to the day
   // must all keep the candidate out.
   const DB = String.raw`(?<![\p{L}\p{N}.])`;
-  const full = new RegExp(`${DB}(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})${E}`, F);
+  const full = new RegExp(`${DB}(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})(?!\\.\\d)${E}`, F);
   for (const m of title.matchAll(full)) {
     const at = m.index ?? 0;
     // The text keeps what was written; the stored date is unambiguous ISO.
@@ -240,6 +240,8 @@ function absoluteCandidates(title: string, now: Date): Candidate[] {
   const dm = new RegExp(`${DB}(\\d{1,2})\\.(\\d{1,2})(?![.\\d])${E}`, F);
   for (const m of title.matchAll(dm)) {
     const at = m.index ?? 0;
+    // Two-part numbers are also releases. Preserve common version contexts.
+    if (/(?:^|\s)(?:верси[яию]|version|python|node(?:\.js)?|java|php|ruby|go|rust|quita|обновить до|upgrade to)\s+$/iu.test(title.slice(0, at))) continue;
     let date = formatDate(now.getFullYear(), Number(m[2]), Number(m[1]));
     // The nearest occurrence: a passed date rolls over to next year.
     if (!isValidDueDate(date) || date < todayLocalDateString(now)) {
