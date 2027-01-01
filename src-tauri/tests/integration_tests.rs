@@ -3284,3 +3284,26 @@ fn older_snapshot_cannot_erase_a_newer_local_child() {
     assert_eq!(repository::purge_all_deleted(&mut conn).unwrap(), 1);
     assert_eq!(active_task(&conn, &child.id).title, "local");
 }
+
+#[test]
+fn migration_rolls_back_ddl_when_recording_the_version_fails() {
+    let c = Connection::open_in_memory().unwrap();
+    c.execute_batch("CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY,name TEXT,applied_at TEXT);
+ CREATE TRIGGER interrupt BEFORE INSERT ON schema_migrations WHEN NEW.version=7 BEGIN SELECT RAISE(ABORT,'stop'); END;").unwrap();
+    assert!(migrations::run(&c).is_err());
+    assert!(c.prepare("SELECT not_relevant_at FROM tasks").is_err());
+    c.execute_batch("DROP TRIGGER interrupt; ALTER TABLE tasks ADD COLUMN not_relevant_at TEXT;
+ DELETE FROM schema_migrations WHERE version=4; DROP INDEX idx_tasks_search_text; ALTER TABLE tasks DROP COLUMN search_text;").unwrap();
+    migrations::run(&c).unwrap();
+    migrations::run(&c).unwrap();
+    c.prepare(
+        "SELECT search_text,not_relevant_at,not_relevant_event_id,auto_not_relevant_by FROM tasks",
+    )
+    .unwrap();
+    assert_eq!(
+        c.query_row("SELECT count(*) FROM schema_migrations", [], |row| row
+            .get::<_, i64>(0))
+            .unwrap(),
+        7
+    );
+}

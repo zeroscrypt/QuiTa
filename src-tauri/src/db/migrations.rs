@@ -95,17 +95,6 @@ ALTER TABLE tasks ADD COLUMN comment TEXT;
 "#,
     },
     Migration {
-        version: 5,
-        name: "add_tab_deleted_at",
-        sql: r#"
--- A deleted tab keeps its row so the tasks in the trash still point at a tab
--- that exists. Hard-deleting the row would break the foreign key, and setting
--- the tasks' tab_id to NULL would lose which tab they came from, so undoing
--- the deletion could not put them back.
-ALTER TABLE tabs ADD COLUMN deleted_at TEXT;
-"#,
-    },
-    Migration {
         version: 4,
         name: "add_task_search_text",
         sql: r#"
@@ -119,6 +108,17 @@ ALTER TABLE tabs ADD COLUMN deleted_at TEXT;
 ALTER TABLE tasks ADD COLUMN search_text TEXT NOT NULL DEFAULT '';
 
 CREATE INDEX IF NOT EXISTS idx_tasks_search_text ON tasks(search_text);
+"#,
+    },
+    Migration {
+        version: 5,
+        name: "add_tab_deleted_at",
+        sql: r#"
+-- A deleted tab keeps its row so the tasks in the trash still point at a tab
+-- that exists. Hard-deleting the row would break the foreign key, and setting
+-- the tasks' tab_id to NULL would lose which tab they came from, so undoing
+-- the deletion could not put them back.
+ALTER TABLE tabs ADD COLUMN deleted_at TEXT;
 "#,
     },
     Migration {
@@ -171,20 +171,42 @@ pub fn run(conn: &Connection) -> Result<(), rusqlite::Error> {
         );",
     )?;
 
-    let current: i64 = conn.query_row(
-        "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
-        [],
-        |row| row.get(0),
-    )?;
-
     for migration in MIGRATIONS {
-        if migration.version > current {
-            conn.execute_batch(migration.sql)?;
-            conn.execute(
+        let tx = conn.unchecked_transaction()?;
+        let applied: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = ?1)",
+            [migration.version],
+            |row| row.get(0),
+        )?;
+        if !applied {
+            // Legacy releases committed each ALTER separately. Resume only
+            // the known, single-line column additions in those migrations.
+            let mut sql = String::new();
+            for line in migration.sql.lines() {
+                if migration.version <= 7 {
+                    let words: Vec<_> = line.split_whitespace().collect();
+                    if let ["ALTER", "TABLE", table, "ADD", "COLUMN", column, ..] = words.as_slice()
+                    {
+                        let exists: bool = tx.query_row(
+                            "SELECT EXISTS(SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2)",
+                            [table, column],
+                            |row| row.get(0),
+                        )?;
+                        if exists {
+                            continue;
+                        }
+                    }
+                }
+                sql.push_str(line);
+                sql.push('\n');
+            }
+            tx.execute_batch(&sql)?;
+            tx.execute(
                 "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?1, ?2, ?3)",
                 rusqlite::params![migration.version, migration.name, Utc::now().to_rfc3339()],
             )?;
         }
+        tx.commit()?;
     }
 
     backfill_search_text(conn)
