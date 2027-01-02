@@ -1,5 +1,49 @@
 # Changelog
 
+## [1.10.1](https://github.com/zeroscrypt/QuiTa/compare/v1.10.0...v1.10.1) (2027-01-02)
+
+
+### Исправлено
+
+* **backup:** заменять копию только после успешной проверки SQLite ([0f7f7d3](https://github.com/zeroscrypt/QuiTa/commit/0f7f7d345fb10b5b6f1dce2d4b1e2d83c3e9ba37))
+* **db:** атомарно применять миграции и восстанавливать пропущенные версии ([4bc3c9a](https://github.com/zeroscrypt/QuiTa/commit/4bc3c9abb9cacd38760afc640c863eafaa995b2c))
+* **deps:** заменить chrono на time с сохранением форматов дат ([74cad66](https://github.com/zeroscrypt/QuiTa/commit/74cad66f10930c25fab687ce9446a19d6697b95f))
+* **deps:** открывать репозиторий без плагина и устаревших зависимостей D-Bus ([5d1c137](https://github.com/zeroscrypt/QuiTa/commit/5d1c137773ae551e3444dfb267fc208d7f80e90c))
+* **deps:** устранить семь предупреждений Dependabot и убрать исключения RustSec ([9c17717](https://github.com/zeroscrypt/QuiTa/commit/9c17717ad2131aa1460c3e1cb83291d215d472c6))
+* **dnd:** исключить изменение порядка по индексам поиска ([fbcbb86](https://github.com/zeroscrypt/QuiTa/commit/fbcbb86f40eec7b8b5dd565d5184d2c26618c86d))
+* **install:** декодировать подписи Tauri перед проверкой minisign ([1c317bf](https://github.com/zeroscrypt/QuiTa/commit/1c317bf3db9c99c6cea34466114e3b3ae349fad9))
+* **updater:** повторно предложить обновление при смене версии ([1fdd689](https://github.com/zeroscrypt/QuiTa/commit/1fdd68960d7b0cf639ae264d6231ae0f86ba5d1f))
+* **вкладки:** завершать предыдущее удаление при смене уведомления ([ffcc4fd](https://github.com/zeroscrypt/QuiTa/commit/ffcc4fd05daee18fa3b38e7a71ce86a5616c4788))
+* **вкладки:** остановить таймер при отмене и отклонять устаревшие удаления ([b9a9d44](https://github.com/zeroscrypt/QuiTa/commit/b9a9d44f12d97b985e293c63e5a824c3c75b3b62))
+* **импорт:** защитить локальные задачи от удаления вкладки из снимка ([6f4cd58](https://github.com/zeroscrypt/QuiTa/commit/6f4cd587e414714fc256cd9529edc9239bbbebde))
+* **импорт:** применять вкладки, задачи и настройки одной транзакцией ([46bdc4d](https://github.com/zeroscrypt/QuiTa/commit/46bdc4dd901f79e3e1bbf4b751f1ae9690af8f49))
+* **импорт:** принимать однострочный JSON и проверять версию формата ([6b10c12](https://github.com/zeroscrypt/QuiTa/commit/6b10c1213749a3b7a9d6c35052902b7addd19071))
+* **импорт:** сохранять двухуровневое дерево и вкладку родителя ([d9fb787](https://github.com/zeroscrypt/QuiTa/commit/d9fb787a308bf3b8c5a9995cb47ae71a3839e162))
+* **корзина:** обновлять дерево и вкладки после восстановления задачи ([8b948bb](https://github.com/zeroscrypt/QuiTa/commit/8b948bbae9ef17116d27432af3bb58c98952604a))
+* **корзина:** сохранять активные подзадачи при импорте и очистке ([8599526](https://github.com/zeroscrypt/QuiTa/commit/8599526be8a9c780f58737109d04257a9e33f51e))
+* **настройки:** показывать ошибку записи и возвращать сохранённые значения ([460ae1d](https://github.com/zeroscrypt/QuiTa/commit/460ae1dde37c0ca4bd6be0547d0d00ecb1a41958))
+* **поиск:** обновлять выдачу после изменений задач ([4fcf009](https://github.com/zeroscrypt/QuiTa/commit/4fcf00943b9eb3af24f927295589f113f9be20fd))
+* **список:** игнорировать устаревшие ответы при смене вкладки ([2cf0b61](https://github.com/zeroscrypt/QuiTa/commit/2cf0b61e0229d3aff6edda8f5b0a43d5e1aa6695))
+* **сроки:** находить ближайшее 29 февраля ([0154d70](https://github.com/zeroscrypt/QuiTa/commit/0154d703be0ab6e1a62bd62e2220ffc01d52a9cd))
+* **сроки:** распознавать все родовые формы следующего дня недели ([f394197](https://github.com/zeroscrypt/QuiTa/commit/f394197a062d101cee3d81c071479b959df441f8))
+* **сроки:** сохранять исходные индексы Unicode при разборе названия ([f0692f2](https://github.com/zeroscrypt/QuiTa/commit/f0692f2cabd6854c7456409b1fb0471e97996c35))
+* **сроки:** сохранять номера версий программ в названиях ([ed3f932](https://github.com/zeroscrypt/QuiTa/commit/ed3f93291e28600349755e66201e1ef0169adc33))
+* **сроки:** сохранять срок и название задачи одним INSERT ([93cac5c](https://github.com/zeroscrypt/QuiTa/commit/93cac5c58d04daf1dc2f1b4d757c8e276c3951b4))
+* **фильтр:** сразу скрывать неактуальные задачи ([5419f5c](https://github.com/zeroscrypt/QuiTa/commit/5419f5c9274cfa33e28c627d987e16ef70eca5de))
+
+
+### Производительность
+
+* **db:** загружать деревья задач за два запроса вместо N+1 ([b4c24c5](https://github.com/zeroscrypt/QuiTa/commit/b4c24c5e0f31697dde471ebf4fd9cef4bebdb90d))
+* **сроки:** компилировать правила разбора один раз ([6bda665](https://github.com/zeroscrypt/QuiTa/commit/6bda665a06933635bf3a8903290495be722c7eb3))
+
+
+### Рефакторинг
+
+* **db:** разделить поиск, вкладки, корзину, импорт и настройки ([f3d2a00](https://github.com/zeroscrypt/QuiTa/commit/f3d2a00fcd72eabf9274c4dd64311f98141d824d))
+* **ui:** выделить управление отменой и убрать лишний динамический импорт ([a930a6d](https://github.com/zeroscrypt/QuiTa/commit/a930a6d2688eaf8ffda7bbe3081163237a17816e))
+* **ui:** отделить состояние поиска и корзины от списка задач ([edac4b7](https://github.com/zeroscrypt/QuiTa/commit/edac4b7fb34a11f5d259c340fa972f49a2f04a88))
+
 ## [1.10.0](https://github.com/zeroscrypt/QuiTa/compare/v1.9.0...v1.10.0) (2026-10-22)
 
 
